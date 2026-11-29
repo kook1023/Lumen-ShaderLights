@@ -24,7 +24,7 @@ Notes:
 - /lumen export <name>: save the config under a name (mandatory, never overwrites the main config) to
   Downloads and open that folder.
 - /lumen import: open the profiles folder to drop exports in.
-- /lumen profile list, /lumen profile select <name> (names not final).
+- /lumen profile list (also lets you click a name in the list and it types the command for you), /lumen profile select <name> (names not final).
 - Own folder: config/headys_lumen/profiles/
 Notes:
 - Save the current settings as a backup profile before switching.
