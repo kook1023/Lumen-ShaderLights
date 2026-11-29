@@ -20,7 +20,8 @@ import net.minecraft.world.item.ItemStack;
  * Client-side commands (Heady's Lumen: ShaderLights):
  * <pre>
  *   /lumen reload        re-read config/headys_lumen.json
- *   /lumen guide | info  a short clickable how-to in chat
+ *   /lumen guide         a short clickable how-to in chat
+ *   /lumen info          every command with what it does
  *   /lumen addheld       add the item in your main hand to your list
  *   /lumen removeheld    remove the item in your main hand from your list
  *   /lumen status        what the mod, Iris and the shader pack are doing right now
@@ -40,7 +41,7 @@ public final class LumenCommands {
                 .then(ClientCommandManager.literal("guide")
                         .executes(ctx -> guide(ctx.getSource())))
                 .then(ClientCommandManager.literal("info")
-                        .executes(ctx -> guide(ctx.getSource())))
+                        .executes(ctx -> info(ctx.getSource())))
                 .then(ClientCommandManager.literal("reload")
                         .executes(ctx -> reload(ctx.getSource())))
                 .then(ClientCommandManager.literal("addheld")
@@ -70,6 +71,36 @@ public final class LumenCommands {
         src.sendFeedback(Component.literal(" Placed colours and flicker show fully in Heady's Lumen: ShaderPack_PhotonFork.")
                 .withStyle(net.minecraft.ChatFormatting.GRAY));
         return 1;
+    }
+
+    /** Every command with one line on what it does; click one to put it in the chat box. */
+    private static int info(FabricClientCommandSource src) {
+        src.sendFeedback(Component.literal("Heady's Lumen commands (click one to put it in the chat box)")
+                .withStyle(net.minecraft.ChatFormatting.GOLD));
+        infoLine(src, "/lumen guide", "a short how-to: from your first torch to flicker");
+        infoLine(src, "/lumen info", "this list");
+        infoLine(src, "/lumen config", "opens the settings on the General tab: on/off, auto-detect, fallbacks");
+        infoLine(src, "/lumen config 2", "Light items: your list, with colour, intensity, flicker and \"Pretend to be\" per item");
+        infoLine(src, "/lumen config 3", "Handheld: how the light in your hand reaches the shader pack");
+        infoLine(src, "/lumen config 4", "Placed blocks: placed lights, and whether they flicker");
+        infoLine(src, "/lumen config 5", "Flicker: Immersion mode, groups or all lights, default speed and strength");
+        infoLine(src, "/lumen addheld", "adds the item in your main hand to your list; it lights up right away");
+        infoLine(src, "/lumen removeheld", "removes the item in your main hand from your list (never a wildcard entry)");
+        infoLine(src, "/lumen status", "shows the version, what the mod found in your shader pack and what it sends to it");
+        infoLine(src, "/lumen reload", "re-reads config/headys_lumen.json after you edited it by hand");
+        return 1;
+    }
+
+    private static void infoLine(FabricClientCommandSource src, String command, String what) {
+        src.sendFeedback(Component.literal(" ").append(Component.literal(command)
+                        .withStyle(style -> style
+                                .withColor(net.minecraft.ChatFormatting.AQUA)
+                                .withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                                        net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, command))
+                                .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
+                                        net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
+                                        Component.literal("Click to put " + command + " in the chat box")))))
+                .append(Component.literal(" - " + what)));
     }
 
     /** @param run true: clicking runs the command; false: it is put in the chat box to confirm with Enter */

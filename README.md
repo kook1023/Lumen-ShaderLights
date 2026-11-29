@@ -84,7 +84,8 @@ artifact, and pushing a tag like `v1.5.0` publishes it as a Release.
 | `/lumen config 4` | open it on the **Placed blocks** tab |
 | `/lumen config 5` | open it on the **Flicker** tab |
 | `/lumen addheld` | add the item in your main hand to your list (works instantly) |
-| `/lumen guide` (or `/lumen info`) | a short how-to in chat; click a line to open the right settings |
+| `/lumen guide` | a short how-to in chat; click a line to open the right settings |
+| `/lumen info` | every command with what it does; click one to put it in the chat box |
 | `/lumen removeheld` | remove the item in your main hand from your list. Never removes a wildcard entry; if a wildcard or auto-detect still lights the item, it tells you which |
 | `/lumen reload` | re-read the config file |
 | `/lumen status` | Iris hook state, how the current pack takes colours, **what the pack knows**, **your items** (listed separately), exactly what was sent to the shader, how your item was last drawn ("Item look"), how many placed block states were given a light id, and which vanilla light your placed blocks pose as |
