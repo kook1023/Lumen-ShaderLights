@@ -81,12 +81,15 @@ public final class ClothConfigScreen {
             e.flicker = flicker.getValue().name().toLowerCase(Locale.ROOT);
             e.flickerSpeed = flickerSpeed.getValue();
             e.flickerStrength = flickerStrength.getValue();
-            if (useColor.getValue()) {
-                boolean moved = hue.getValue() != originalHue || saturation.getValue() != originalSaturation;
-                // Untouched sliders keep the exact hex from the file (the sliders are only whole degrees/percent).
-                e.color = (moved || Colors.parseHex(data.color) < 0) ? Colors.toHex(storedRgb()) : data.color;
+            // The colour is kept even when "Use custom colour" is off, so switching it back on restores it
+            boolean moved = hue.getValue() != originalHue || saturation.getValue() != originalSaturation;
+            boolean had = Colors.parseHex(data.color) >= 0;
+            e.useColor = useColor.getValue();
+            if (moved || (e.useColor && !had)) {
+                e.color = Colors.toHex(storedRgb());
             } else {
-                e.color = "";
+                // untouched sliders keep the exact hex from the file (the sliders are only whole degrees/percent)
+                e.color = had ? data.color : "";
             }
             return e;
         }
@@ -240,7 +243,7 @@ public final class ClothConfigScreen {
 
         AbstractConfigListEntry<LumenConfig.FlickerPreset> preset = eb.startEnumSelector(
                         Component.translatable(KEY + "flicker.preset"), LumenConfig.FlickerPreset.class, current.flickerPreset)
-                .setDefaultValue(LumenConfig.FlickerPreset.GROUPS)
+                .setDefaultValue(LumenConfig.FlickerPreset.IMMERSION)
                 .setEnumNameProvider(p -> Component.translatable(KEY + "flicker.preset." + p.name().toLowerCase(Locale.ROOT)))
                 .setTooltip(Component.translatable(KEY + "flicker.preset.tooltip"))
                 .setSaveConsumer(v -> LumenConfig.get().flickerPreset = v)
@@ -300,8 +303,8 @@ public final class ClothConfigScreen {
         LumenConfig.Entry d = row.data;
 
         int rgb = Colors.parseHex(d.color);
-        boolean hasColor = rgb >= 0;
-        float[] hsv = hasColor ? Colors.rgbToHsv(rgb) : new float[] {30f / 360f, 1f, 1f};
+        boolean hasColor = rgb >= 0 && d.useColor;
+        float[] hsv = rgb >= 0 ? Colors.rgbToHsv(rgb) : new float[] {30f / 360f, 1f, 1f};
         row.originalHue = Math.round(hsv[0] * 360f);
         row.originalSaturation = Math.round(hsv[1] * 100f);
 

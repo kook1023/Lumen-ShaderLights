@@ -68,6 +68,14 @@ public final class LightMatcher {
      * block's own light level. Checked in this order, before the plain "ends in torch" rule, so soul and redstone
      * torches are not turned into normal torches.
      */
+    /** Vanilla items that are not lights in Minecraft but should glow (part of auto-detect). */
+    private static final java.util.Map<String, Match> BUILT_IN = java.util.Map.of(
+            "minecraft:glow_ink_sac", new Match(8, rgbVector(0x59FFE6), null, true));
+
+    private static Vector3f rgbVector(int rgb) {
+        return new Vector3f(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+    }
+
     private record Family(String suffix, ResourceLocation vanilla, Vector3f color, int level) {
         static Family as(String suffix, String vanilla, int level) {
             return new Family(suffix, ResourceLocation.tryParse(vanilla), null, level);
@@ -120,6 +128,11 @@ public final class LightMatcher {
                     Match m = rule.match();
                     return withFlicker(m, FlickerGroups.resolve(cfg, id, rule.entry(), m.pretendTo()));
                 }
+            }
+            // Built-in vanilla extras (your list above still wins): a glow ink sac glows teal at intensity 8
+            if (matchSuffix && BUILT_IN.containsKey(full)) {
+                Match m = BUILT_IN.get(full);
+                return withFlicker(m, FlickerGroups.resolve(cfg, id, null, null));
             }
             // Vanilla items are skipped: Iris already lights those (soul torch, lantern, ...). They can still
             // flicker (Flicker tab): then the match has level 0 and only carries the flicker.
@@ -228,7 +241,7 @@ public final class LightMatcher {
         if (pattern == null) {
             return null;
         }
-        int rgb = Colors.parseHex(e.color);
+        int rgb = e.useColor ? Colors.parseHex(e.color) : -1; // colour switched off: the pack decides
         Vector3f color = rgb < 0
                 ? null
                 : new Vector3f(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);

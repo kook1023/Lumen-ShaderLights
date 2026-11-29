@@ -166,6 +166,18 @@ public final class PlacedLights {
         boolean vanilla = "minecraft".equals(blockId.getNamespace());
         Item item = block.asItem();
         ItemStack stack = item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
+        // A potted plant (minecraft:potted_torchflower) follows the plant's own entry (minecraft:torchflower)
+        ResourceLocation groupId = blockId;
+        boolean potted = false;
+        if (stack.isEmpty() && blockId.getPath().startsWith("potted_")) {
+            ResourceLocation plant = ResourceLocation.tryParse(blockId.getNamespace() + ":" + blockId.getPath().substring(7));
+            if (plant != null && BuiltInRegistries.ITEM.containsKey(plant)) {
+                item = BuiltInRegistries.ITEM.get(plant);
+                stack = new ItemStack(item);
+                groupId = plant;
+                potted = true;
+            }
+        }
         // A block with no item (lava, fire, portals) is matched by its own block id in your list, e.g. minecraft:lava
         boolean noItem = stack.isEmpty();
         Match m = noItem ? LightMatcher.matchForBlock(blockId) : LightMatcher.matchFor(stack);
@@ -173,7 +185,7 @@ public final class PlacedLights {
         // Flicker needs a pack that reads the light table (the PhotonFork); it is sorted by the BLOCK's id, so lava,
         // fire and wall torches count too
         FlickerGroups.Spec flicker = table && cfg.placedFlicker
-                ? FlickerGroups.resolve(cfg, blockId, entry, m.pretendTo())
+                ? FlickerGroups.resolve(cfg, groupId, entry, m.pretendTo())
                 : null;
 
         // 1) your lights (list or auto-detect): pose as a vanilla light. Blocks with no item (lava, fire) keep
@@ -191,7 +203,7 @@ public final class PlacedLights {
                         ? (packKnows ? block : vanillaBlock(ResourceLocation.tryParse("minecraft:torch")))
                         : targetFor(m, refs);
                 if (target != null) {
-                    return poseAs(block, item, target, blockId, pack, out, m, table, flicker);
+                    return poseAs(block, potted ? null : item, target, blockId, pack, out, m, table, flicker);
                 }
             }
         }

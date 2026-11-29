@@ -26,10 +26,12 @@ public final class FlickerGroups {
             Map.entry("fire", Group.FIRE), Map.entry("soul_fire", Group.FIRE),
             Map.entry("jack_o_lantern", Group.FIRE), Map.entry("furnace", Group.FIRE),
             Map.entry("smoker", Group.FIRE), Map.entry("blast_furnace", Group.FIRE),
+            Map.entry("brewing_stand", Group.FIRE), Map.entry("blaze_rod", Group.FIRE),
             Map.entry("redstone_torch", Group.REDSTONE), Map.entry("redstone_wall_torch", Group.REDSTONE),
             Map.entry("redstone_lamp", Group.REDSTONE), Map.entry("redstone_ore", Group.REDSTONE),
             Map.entry("deepslate_redstone_ore", Group.REDSTONE),
             Map.entry("sea_lantern", Group.SEA), Map.entry("sea_pickle", Group.SEA), Map.entry("conduit", Group.SEA),
+            Map.entry("glow_ink_sac", Group.SEA), Map.entry("glow_squid", Group.SEA),
             Map.entry("glowstone", Group.NETHER), Map.entry("shroomlight", Group.NETHER),
             Map.entry("magma_block", Group.NETHER), Map.entry("crying_obsidian", Group.NETHER),
             Map.entry("respawn_anchor", Group.NETHER), Map.entry("lava", Group.NETHER),
@@ -46,7 +48,7 @@ public final class FlickerGroups {
     /** Immersion mode: torches, lanterns, all fire lights, froglights, these, and cave lights except amethyst and sculk. */
     private static final Set<String> IMMERSION_EXTRA = Set.of(
             "shroomlight", "magma_block", "lava", "lava_bucket", "nether_portal", "crying_obsidian",
-            "end_portal", "end_gateway", "enchanting_table", "ender_chest", "brewing_stand");
+            "end_portal", "end_gateway", "enchanting_table", "ender_chest", "brewing_stand", "glow_ink_sac");
 
     private FlickerGroups() {
     }

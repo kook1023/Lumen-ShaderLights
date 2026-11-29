@@ -12,13 +12,14 @@ intensity and flicker, held and placed. Download it from the [`shaderpack`](shad
 - **Modded torches and lanterns light up automatically** (toggle in the config), each as its vanilla counterpart:
   ids ending in `soul_torch` / `soul_lantern` (cyan), `redstone_torch` (red), `sea_lantern`, `jack_o_lantern`,
   `lantern`, and `copper_torch` / `copper_lantern` (green). Any other id ending in `torch` acts as a normal torch.
+  Built in as well: a **glow ink sac** glows teal (#59FFE6, intensity 8) in your hand.
 - **Your Light items list**: per item an **intensity** (1-15), a **colour** (hue + saturation sliders with a live
   preview box), an optional **"Pretend to be"** item, and **Flicker**: *Follow group* (default), *On* (with its own
   speed and strength) or *Off*.
 - **Flicker** like a flame, held and placed. The **Flicker** tab decides for every light that follows it: the group
-  switches (torches, lanterns, fire, nether, froglights and cave lights on by default; redstone and sea lights off), **Immersion
-  mode** (a hand-picked set of lights that would really flicker) or **Flicker all lights**, with a default speed and
-  strength.
+  switches (torches, lanterns, fire, nether, froglights and cave lights on; redstone and sea lights off), **Immersion
+  mode** (default: a hand-picked set of lights that would really flicker) or **Flicker all lights**, with a default
+  speed and strength.
 - **Vanilla items can be overridden**: add e.g. `minecraft:torch` with a pink colour and your settings win over the
   shader pack's own torch colour.
 - Intensity in your list is used exactly (it can also dim); auto-detected torches only ever get brighter.
@@ -27,7 +28,8 @@ intensity and flicker, held and placed. Download it from the [`shaderpack`](shad
   the PhotonFork, placed lights show your exact colour and intensity and can flicker, through the mod's light table
   (a small texture the pack reads). It
   also stops packs such as Kappa from treating a modded torch as a solid block that casts a full block of shadow.
-  On by default, in its own **Placed blocks** tab.
+  Potted plants follow the plant's entry (`minecraft:torchflower` also covers a potted torchflower). On by default,
+  in its own **Placed blocks** tab.
 
 ## How the colour reaches each shader pack
 | Pack | What happens |
@@ -82,6 +84,7 @@ artifact, and pushing a tag like `v1.5.0` publishes it as a Release.
 | `/lumen config 4` | open it on the **Placed blocks** tab |
 | `/lumen config 5` | open it on the **Flicker** tab |
 | `/lumen addheld` | add the item in your main hand to your list (works instantly) |
+| `/lumen guide` (or `/lumen info`) | a short how-to in chat; click a line to open the right settings |
 | `/lumen removeheld` | remove the item in your main hand from your list. Never removes a wildcard entry; if a wildcard or auto-detect still lights the item, it tells you which |
 | `/lumen reload` | re-read the config file |
 | `/lumen status` | Iris hook state, how the current pack takes colours, **what the pack knows**, **your items** (listed separately), exactly what was sent to the shader, how your item was last drawn ("Item look"), how many placed block states were given a light id, and which vanilla light your placed blocks pose as |
@@ -105,7 +108,7 @@ applies immediately.
       "placedLights": true,
       "placedRecolorVanilla": true,
       "placedFlicker": true,
-      "flickerPreset": "GROUPS",
+      "flickerPreset": "IMMERSION",
       "defaultFlickerSpeed": 6,
       "defaultFlickerStrength": 35,
       "flickerTorches": true,
@@ -119,7 +122,7 @@ applies immediately.
       "matchRenderedItem": true,
       "items": [
         { "id": "minecraft:torch",       "level": 14, "color": "#FF8CD9", "pretendToBe": "" },
-        { "id": "examplemod:blue_torch", "level": 12, "color": "#3399FF", "pretendToBe": "",
+        { "id": "examplemod:blue_torch", "level": 12, "color": "#3399FF", "useColor": true, "pretendToBe": "",
           "flicker": "on", "flickerSpeed": 6, "flickerStrength": 35 },
         { "id": "examplemod:*_lamp",     "level": 10, "color": "",        "pretendToBe": "minecraft:sea_lantern" }
       ]
@@ -129,7 +132,8 @@ applies immediately.
   (lava, fire, soul fire, nether portal) work by their block id, e.g. `minecraft:lava`: that changes the light they
   cast when placed, only in packs with the light table (the PhotonFork). For lava in your hand use `minecraft:lava_bucket`.
 - `level`: intensity 1-15, used exactly. `0` = no held light at all, for unlit or burnt-out torches (e.g. `{ "id": "*:unlit_torch", "level": 0 }`).
-- `color`: `#RRGGBB`, or `""` to let the pack decide.
+- `color`: `#RRGGBB`, or `""` to let the pack decide. `useColor`: `false` lets the pack decide but keeps the colour
+  stored (what the "Use custom colour" switch does), so switching it back on restores it.
 - `pretendToBe`: any item id, or `""` for automatic.
 - `flicker`: `"follow"` (default: the Flicker tab decides), `"on"` (with `flickerSpeed` 1-20 and `flickerStrength`
   5-100, how far it dims as % of the intensity) or `"off"`. Older files with `true` / `false` still load (as on /
@@ -141,8 +145,8 @@ applies immediately.
 - `placedRecolorVanilla`: also change placed vanilla blocks that your list recolours (e.g. a pink `minecraft:torch`).
 - `placedFlicker`: lights that flicker also flicker when placed, in packs that read the light table (the PhotonFork).
   No extra cost: the pack animates it.
-- `flickerPreset`: `GROUPS` (the `flicker...` switches decide), `IMMERSION` or `ALL` (every light, even rows set to
-  off). `defaultFlickerSpeed` / `defaultFlickerStrength` are used for every light that flickers because of these.
+- `flickerPreset`: `IMMERSION` (default), `GROUPS` (the `flicker...` switches decide) or `ALL` (every light, even rows
+  set to off). `defaultFlickerSpeed` / `defaultFlickerStrength` are used for every light that flickers because of these.
 
 ## Heady's Lumen: ShaderPack_PhotonFork
 A fork of **Photon** by SixthSurge with **coloured lights switched on by default**, made to show everything the mod

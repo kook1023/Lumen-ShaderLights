@@ -29,6 +29,8 @@ public final class LumenConfig {
         public int level = 14;
         /** Light colour as "#RRGGBB", or "" to leave the colour to the shader pack. */
         public String color = "";
+        /** false = let the pack decide the colour, but keep {@link #color} so switching back restores it. */
+        public boolean useColor = true;
         /** Item the shader should think this is (e.g. "minecraft:sea_lantern"), or "" for automatic. */
         public String pretendToBe = "";
         /**
@@ -75,7 +77,7 @@ public final class LumenConfig {
 
     // ---- Flicker tab
     /** Which lights flicker when their row says "Follow group" (or they are not in your list). */
-    public FlickerPreset flickerPreset = FlickerPreset.GROUPS;
+    public FlickerPreset flickerPreset = FlickerPreset.IMMERSION;
     /** Speed (1-20) and strength (5-100 %) for lights that flicker because of the Flicker tab. */
     public int defaultFlickerSpeed = 6;
     public int defaultFlickerStrength = 35;
@@ -213,7 +215,7 @@ public final class LumenConfig {
             rgbIdMode = IdColorMode.AUTO;
         }
         if (flickerPreset == null) {
-            flickerPreset = FlickerPreset.GROUPS;
+            flickerPreset = FlickerPreset.IMMERSION;
         }
         defaultFlickerSpeed = Math.max(1, Math.min(20, defaultFlickerSpeed));
         defaultFlickerStrength = Math.max(5, Math.min(100, defaultFlickerStrength));

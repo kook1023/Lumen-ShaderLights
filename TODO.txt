@@ -1,0 +1,44 @@
+Heady's Lumen: ShaderLights - to-do
+===================================
+Ideas are worked out one by one, each fine-tuned and tested before it is built.
+
+
+1.6.0 - more light animations (besides flicker)
+-----------------------------------------------
+- Presets: pulse, heartbeat (beating), easing.
+- BPM setting, for music videos and build movies.
+- Custom waves: wave type (sine, saw, more), repeat with ease in, ease out, middle length,
+  "linear wave" (0 = flat; find a satisfying value). Better wording needed.
+- Rework the default selection of flicker groups and Immersion mode.
+Notes:
+- Held lights: same route as flicker (light level, grey signal in the forks).
+- Placed lights: forks only; the light table needs extra values per row (type, BPM, wave, easing).
+- BPM sync: the mod and the shader pack keep separate clocks; use one clock (Iris' frame timer)
+  and add a way to start the beat on cue.
+- Whole light levels make slow waves steppy in other packs; smooth in the forks.
+- KappaPT averages light over many frames: fast beats smear there.
+
+
+1.7.0 - config profiles
+-----------------------
+- /lumen export <name>: save the config under a name (mandatory, never overwrites the main config) to
+  Downloads and open that folder.
+- /lumen import: open the profiles folder to drop exports in.
+- /lumen profile list, /lumen profile select <name> (names not final).
+- Own folder: config/headys_lumen/profiles/
+Notes:
+- Save the current settings as a backup profile before switching.
+- Decide: name clashes, a profile dropdown in the config screen.
+
+
+Commands (1.7.0+)
+-----------------
+- More commands planned; ideas to write down here when they come back.
+- Done: /lumen guide (/lumen info) in 1.5.3.
+
+
+Side projects (no fixed update yet)
+-----------------------------------
+- Entity update: glowing mobs, starting with the glow squid (intensity 15, #59FFE6).
+  Shader packs only take light from blocks, so this works in the forks only: they would add a light
+  where the mob is, every frame. Rabbit hole; maybe its own update.

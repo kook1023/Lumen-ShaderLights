@@ -20,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
  * Client-side commands (Heady's Lumen: ShaderLights):
  * <pre>
  *   /lumen reload        re-read config/headys_lumen.json
+ *   /lumen guide | info  a short clickable how-to in chat
  *   /lumen addheld       add the item in your main hand to your list
  *   /lumen removeheld    remove the item in your main hand from your list
  *   /lumen status        what the mod, Iris and the shader pack are doing right now
@@ -36,6 +37,10 @@ public final class LumenCommands {
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         dispatcher.register(ClientCommandManager.literal("lumen")
+                .then(ClientCommandManager.literal("guide")
+                        .executes(ctx -> guide(ctx.getSource())))
+                .then(ClientCommandManager.literal("info")
+                        .executes(ctx -> guide(ctx.getSource())))
                 .then(ClientCommandManager.literal("reload")
                         .executes(ctx -> reload(ctx.getSource())))
                 .then(ClientCommandManager.literal("addheld")
@@ -48,6 +53,37 @@ public final class LumenCommands {
                         .executes(ctx -> openConfig(ctx.getSource(), 1))
                         .then(ClientCommandManager.argument("tab", IntegerArgumentType.integer(1, 5))
                                 .executes(ctx -> openConfig(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "tab"))))));
+    }
+
+    /** A short how-to in chat; each step is a clickable line. */
+    private static int guide(FabricClientCommandSource src) {
+        src.sendFeedback(Component.literal("Heady's Lumen: how to use it (click a line)")
+                .withStyle(net.minecraft.ChatFormatting.GOLD));
+        src.sendFeedback(Component.literal(" 1. Turn on a shader pack and hold a modded torch: it lights up by itself."));
+        guideLine(src, " 2. Add the item in your hand to your list", "/lumen addheld", false);
+        guideLine(src, " 3. Set its colour, intensity and flicker (Light items)", "/lumen config 2", true);
+        guideLine(src, " 4. Choose what flickers: groups or Immersion mode (Flicker)", "/lumen config 5", true);
+        guideLine(src, " 5. Placed lights (Placed blocks)", "/lumen config 4", true);
+        guideLine(src, " 6. Hand light options (Handheld)", "/lumen config 3", true);
+        guideLine(src, " 7. Something not lighting up? See what the mod does", "/lumen status", true);
+        guideLine(src, " 8. Remove the item in your hand from your list", "/lumen removeheld", false);
+        src.sendFeedback(Component.literal(" Placed colours and flicker show fully in Heady's Lumen: ShaderPack_PhotonFork.")
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
+        return 1;
+    }
+
+    /** @param run true: clicking runs the command; false: it is put in the chat box to confirm with Enter */
+    private static void guideLine(FabricClientCommandSource src, String text, String command, boolean run) {
+        src.sendFeedback(Component.literal(text + "  ").append(Component.literal("[" + command + "]")
+                .withStyle(style -> style
+                        .withColor(net.minecraft.ChatFormatting.AQUA)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(run
+                                ? net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND
+                                : net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, command))
+                        .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
+                                net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
+                                Component.literal(run ? "Click to run " + command : "Click to put " + command
+                                        + " in the chat box"))))));
     }
 
     private static int reload(FabricClientCommandSource src) {
@@ -156,7 +192,8 @@ public final class LumenCommands {
     private static String describeEntry(LumenConfig.Entry e) {
         StringBuilder sb = new StringBuilder(e.id);
         sb.append(e.level == 0 ? "  OFF (no light)" : "  level " + e.level);
-        sb.append(e.color.isEmpty() ? ", pack colour" : ", " + e.color);
+        sb.append(e.color.isEmpty() ? ", pack colour"
+                : e.useColor ? ", " + e.color : ", pack colour (" + e.color + " switched off)");
         if (!e.pretendToBe.isEmpty()) {
             sb.append(", as ").append(e.pretendToBe.replace("minecraft:", ""));
         }
