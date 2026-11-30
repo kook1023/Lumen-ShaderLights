@@ -31,10 +31,26 @@ Notes:
 - Decide: name clashes, a profile dropdown in the config screen.
 
 
+1.8.0 - color animation
+-----------------------
+- More than one color per item: the light goes through the list of colors in order.
+- Speed slider, or a BPM number.
+- Easings between the colors.
+- Rainbow mode and random mode. Both leave the intensity alone: at intensity 8, every rainbow/random
+  color shines at 8.
+- Made for discos, bars, clubs, shows.
+Notes:
+- Builds on the 1.6.0 animation work (one clock, BPM, easings).
+- Held lights: the mod sends the color every frame (exact in the forks, closest pack color elsewhere,
+  which jumps between table colors instead of fading).
+- Placed lights: forks only; each light table row needs the color list, mode and speed.
+- Random: decide whether every placed copy gets its own random colors or all change together.
+
+
 Commands (1.7.0+)
 -----------------
 - More commands planned; ideas to write down here when they come back.
-- Done: /lumen guide (/lumen info) in 1.5.3.
+- Done: /lumen guide and /lumen info in 1.5.3 / 1.5.4.
 
 
 Side projects (no fixed update yet)
@@ -42,3 +58,5 @@ Side projects (no fixed update yet)
 - Entity update: glowing mobs, starting with the glow squid (intensity 15, #59FFE6).
   Shader packs only take light from blocks, so this works in the forks only: they would add a light
   where the mob is, every frame. Rabbit hole; maybe its own update.
+- Searchable Light items list: a search box on the Light items tab that filters the rows by id, so you
+  don't have to scroll through a long list every time.
