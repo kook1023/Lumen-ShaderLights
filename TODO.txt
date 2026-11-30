@@ -60,3 +60,9 @@ Side projects (no fixed update yet)
   where the mob is, every frame. Rabbit hole; maybe its own update.
 - Searchable Light items list: a search box on the Light items tab that filters the rows by id, so you
   don't have to scroll through a long list every time.
+- Lit-only lights: entries that only glow while the block is lit, e.g. "lit_furnace" (a furnace while it
+  burns). Such an entry gives no light in your hand and none while the block is off. Same for every block
+  with an on/off state: smoker, blast furnace, campfires, candles, redstone lamp, redstone torch,
+  redstone ore, and modded blocks with a "lit" state.
+  Note: placed blocks already know their lit state (Minecraft's "lit=true/false"), so only lit states get
+  the light; in the hand an item has no state, so "lit_..." entries simply skip the hand.
