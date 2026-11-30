@@ -205,7 +205,8 @@ text, on a background thread.
 ## 5. Where do I look? (file map)
 
     src/main/java/io/github/kook1023/lumen/
-    |-- LumenShaderLights.java           entry point; loads config, registers commands, reloads on world join
+    |-- LumenShaderLights.java           entry point; loads config, registers commands and keys, reloads on world join
+    |-- LumenKeys.java                   the keys: Restart beat, and one per config tab (all unbound by default)
     |-- command/LumenCommands.java       /lumen  (guide, info, reload, addheld, removeheld, status, beat, config [1-5])
     |-- compat/ModMenuIntegration.java   the "Configure" button in Mod Menu
     |-- config/

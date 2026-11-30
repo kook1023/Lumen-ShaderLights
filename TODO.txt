@@ -13,6 +13,7 @@ Done (test build):
 - One clock: Iris' frame timer, in the mod (held) and in the forks (placed).
 - Flicker tab merged into a new Animations tab (after Light items); Light items rows only have
   Animation Auto / On / Off.
+- Keys (unbound by default): Restart beat, and one per config tab.
 - Held: smooth in the PhotonFork (colour x level), whole light levels elsewhere.
 - Placed: PhotonFork and KappaPT personal build, through 3 extra light-table texels per row.
 Still open:

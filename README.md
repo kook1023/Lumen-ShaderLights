@@ -92,6 +92,9 @@ artifact, and pushing a tag like `v1.5.0` publishes it as a Release.
 | `/lumen config 5` | open it on the **Placed blocks** tab |
 | `/lumen beat` | restart the beat: every light on the song tempo starts its cycle now (there is also a key for it) |
 | `/lumen beat <40-240>` | set the song tempo in BPM and restart the beat |
+
+**Keys** (Options > Controls > Key Binds > Heady's Lumen, all unbound until you pick one): **Restart beat**, and one
+key per config tab (**Open settings: General / Light items / Animations / Handheld / Placed blocks**).
 | `/lumen addheld` | add the item in your main hand to your list (works instantly) |
 | `/lumen guide` | a short how-to in chat; click a line to open the right settings |
 | `/lumen info` | every command with what it does; click one to put it in the chat box |

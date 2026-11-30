@@ -26,7 +26,7 @@ import java.lang.reflect.Method;
 public final class BeatClock {
     private static final long START = System.nanoTime();
 
-    /** The "Restart beat" key (unbound by default; Options > Controls > Key Binds > Heady's Lumen). */
+    /** The "Restart beat" key (unbound by default; Options > Controls > Key Binds > Heady's Lumen). See LumenKeys. */
     public static KeyMapping restartKey;
 
     private static boolean looked;

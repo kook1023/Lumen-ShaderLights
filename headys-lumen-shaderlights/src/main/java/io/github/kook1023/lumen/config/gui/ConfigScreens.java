@@ -8,7 +8,7 @@ public final class ConfigScreens {
     private ConfigScreens() {
     }
 
-    /** @param tab 1 = General, 2 = Light items, 3 = Placed blocks */
+    /** @param tab 1 = General, 2 = Light items, 3 = Animations, 4 = Handheld, 5 = Placed blocks */
     public static Screen create(Screen parent, int tab) {
         if (FabricLoader.getInstance().isModLoaded("cloth-config")) {
             return ClothConfigScreen.create(parent, tab);

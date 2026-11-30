@@ -27,13 +27,13 @@ public final class LumenShaderLights implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> io.github.kook1023.lumen.iris.LightTable.register());
 
-        // "Restart beat": a key (unbound until you pick one in Controls) and every tick the beat's housekeeping
-        io.github.kook1023.lumen.iris.BeatClock.restartKey = net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
-                .registerKeyBinding(new net.minecraft.client.KeyMapping("key.headys_lumen.restart_beat",
-                        com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM,
-                        com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue(), "key.categories.headys_lumen"));
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
-                client -> io.github.kook1023.lumen.iris.BeatClock.tick());
+        // Keys (all unbound until you pick one in Controls): "Restart beat" and one per config tab.
+        // Every tick: those keys, and the beat's housekeeping.
+        LumenKeys.register();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            LumenKeys.tick(client);
+            io.github.kook1023.lumen.iris.BeatClock.tick();
+        });
 
         ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess) -> LumenCommands.register(dispatcher));

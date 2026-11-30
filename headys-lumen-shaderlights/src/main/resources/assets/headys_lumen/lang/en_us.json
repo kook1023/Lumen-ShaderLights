@@ -148,5 +148,10 @@
   "headys_lumen.config.placed_animate.tooltip": "Lights that animate in your hand also animate when placed, in the same rhythm. Only in shader packs built for it (Heady's Lumen: ShaderPack_PhotonFork); other packs show them steady. The shader pack animates them, so it costs no extra performance.",
   "key.headys_lumen.restart_beat": "Restart beat",
   "key.categories.headys_lumen": "Heady's Lumen",
-  "headys_lumen.beat.restarted": "Beat restarted (%s BPM)"
+  "headys_lumen.beat.restarted": "Beat restarted (%s BPM)",
+  "key.headys_lumen.open_general": "Open settings: General",
+  "key.headys_lumen.open_items": "Open settings: Light items",
+  "key.headys_lumen.open_animations": "Open settings: Animations",
+  "key.headys_lumen.open_handheld": "Open settings: Handheld",
+  "key.headys_lumen.open_placed": "Open settings: Placed blocks"
 }
