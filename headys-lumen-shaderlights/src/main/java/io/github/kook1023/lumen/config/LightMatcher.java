@@ -24,23 +24,21 @@ public final class LightMatcher {
      * @param pretendTo  item the shader should think this is, or null for automatic
      * @param exact      true for items from your list: the level is used as-is (it can dim an item that glows by
      *                   itself). false for auto-detected torches: the level only ever raises the light.
-     * @param flickerSpeed    0 = steady light; otherwise roughly how many times per second the flame changes
-     * @param flickerStrength how far the flicker dims, 0..1 of the intensity
+     * @param anim       how it animates (flicker, pulse, ...), or null for a steady light
      */
-    public record Match(int level, Vector3f color, ResourceLocation pretendTo, boolean exact,
-                        float flickerSpeed, float flickerStrength) {
+    public record Match(int level, Vector3f color, ResourceLocation pretendTo, boolean exact, Animation.Spec anim) {
         public Match(int level, Vector3f color, ResourceLocation pretendTo, boolean exact) {
-            this(level, color, pretendTo, exact, 0f, 0f);
+            this(level, color, pretendTo, exact, null);
         }
 
-        public boolean flickers() {
-            return flickerSpeed > 0f && flickerStrength > 0f;
+        public boolean animated() {
+            return anim != null;
         }
     }
 
     public static final Match NONE = new Match(0, null, null, false);
-    /** Like NONE, but a flicker may be added (a vanilla light such as a torch in your hand). */
-    private static final Match NONE_FLICKERABLE = new Match(0, null, null, false);
+    /** Like NONE, but an animation may be added (a vanilla light such as a torch in your hand). */
+    private static final Match NONE_ANIMATABLE = new Match(0, null, null, false);
 
     private static final Pattern ID_CHARS = Pattern.compile("[a-z0-9_.\\-/*:]+");
     private static volatile Snapshot snapshot = new Snapshot(new LumenConfig(), false, false, 14, List.of());
@@ -50,17 +48,17 @@ public final class LightMatcher {
 
     /**
      * @param source the entry's id as written in your list (for /lumen removeheld)
-     * @param entry  the list entry itself (its flicker setting)
+     * @param entry  the list entry itself (its animation settings)
      */
     private record Rule(Pattern pattern, Match match, String source, LumenConfig.Entry entry) {
     }
 
-    /** The same match with a flicker added (or the match itself for a steady light). */
-    private static Match withFlicker(Match m, FlickerGroups.Spec spec) {
+    /** The same match with an animation added (or the match itself for a steady light). */
+    private static Match withAnimation(Match m, Animation.Spec spec) {
         if (spec == null || (m.level() <= 0 && m.exact())) {
             return m; // steady, or an entry with intensity 0 ("no light")
         }
-        return new Match(m.level(), m.color(), m.pretendTo(), m.exact(), spec.speed(), spec.strength());
+        return new Match(m.level(), m.color(), m.pretendTo(), m.exact(), spec);
     }
 
     /**
@@ -126,32 +124,32 @@ public final class LightMatcher {
             for (Rule rule : rules) {
                 if (rule.pattern().matcher(full).matches()) {
                     Match m = rule.match();
-                    return withFlicker(m, FlickerGroups.resolve(cfg, id, rule.entry(), m.pretendTo()));
+                    return withAnimation(m, FlickerGroups.resolve(cfg, id, rule.entry(), m.pretendTo()));
                 }
             }
             // Built-in vanilla extras (your list above still wins): a glow ink sac glows teal at intensity 8
             if (matchSuffix && BUILT_IN.containsKey(full)) {
                 Match m = BUILT_IN.get(full);
-                return withFlicker(m, FlickerGroups.resolve(cfg, id, null, null));
+                return withAnimation(m, FlickerGroups.resolve(cfg, id, null, null));
             }
             // Vanilla items are skipped: Iris already lights those (soul torch, lantern, ...). They can still
-            // flicker (Flicker tab): then the match has level 0 and only carries the flicker.
+            // animate (Animations tab): then the match has level 0 and only carries the animation.
             if (!matchSuffix || "minecraft".equals(id.getNamespace())) {
-                Match flickerOnly = withFlicker(NONE_FLICKERABLE, FlickerGroups.resolve(cfg, id, null, null));
-                return flickerOnly == NONE_FLICKERABLE ? NONE : flickerOnly;
+                Match animOnly = withAnimation(NONE_ANIMATABLE, FlickerGroups.resolve(cfg, id, null, null));
+                return animOnly == NONE_ANIMATABLE ? NONE : animOnly;
             }
             String path = id.getPath();
             for (Family f : FAMILIES) {
                 if (path.endsWith(f.suffix())) {
                     Match m = f.match();
-                    return withFlicker(m, FlickerGroups.resolve(cfg, id, null, m.pretendTo()));
+                    return withAnimation(m, FlickerGroups.resolve(cfg, id, null, m.pretendTo()));
                 }
             }
             if (path.endsWith("torch")) {
-                return withFlicker(suffixMatch, FlickerGroups.resolve(cfg, id, null, null));
+                return withAnimation(suffixMatch, FlickerGroups.resolve(cfg, id, null, null));
             }
-            Match flickerOnly = withFlicker(NONE_FLICKERABLE, FlickerGroups.resolve(cfg, id, null, null));
-            return flickerOnly == NONE_FLICKERABLE ? NONE : flickerOnly;
+            Match animOnly = withAnimation(NONE_ANIMATABLE, FlickerGroups.resolve(cfg, id, null, null));
+            return animOnly == NONE_ANIMATABLE ? NONE : animOnly;
         }
     }
 
@@ -222,7 +220,7 @@ public final class LightMatcher {
         for (Rule rule : s.rules) {
             if (rule.pattern().matcher(full).matches()) {
                 Match m = rule.match();
-                return withFlicker(m, FlickerGroups.resolve(s.cfg, blockId, rule.entry(), m.pretendTo()));
+                return withAnimation(m, FlickerGroups.resolve(s.cfg, blockId, rule.entry(), m.pretendTo()));
             }
         }
         return NONE;

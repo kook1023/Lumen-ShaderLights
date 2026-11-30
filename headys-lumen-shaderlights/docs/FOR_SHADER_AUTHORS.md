@@ -105,22 +105,37 @@ Photon knows exactly as they were. It is Photon-licensed, so read it for referen
 another pack.
 
 **Placed blocks (optional): the light table.** If your pack contains `shaders/lumen.properties` with the line
-`lumen.lightTable=1`, the mod gives placed lights that need an exact colour, intensity or flicker the block id
-`11024 + row` (so `mc_Entity.x - 10000` is 1024 to 17407), and keeps a small texture with one row per such light.
-Bind it with `customTexture.lumen_light_table = headys_lumen:light_table` and read row `r` at
-`x = r % 128 * 3 + k, y = r / 128` (`texelFetch`, values * 255):
+`lumen.lightTable=1`, the mod gives placed lights that need an exact colour, intensity or animation the block id
+`11024 + row` (so `mc_Entity.x - 10000` is 1024 to 9214), and keeps a small 384 x 128 texture with one row per such
+light. Bind it with `customTexture.lumen_light_table = headys_lumen:light_table` and read row `r` (0 to 8190) at
+`x = r % 128 * 3 + k, y = r / 128` for texels 0-2 and `y = r / 128 + 64` for texels 3-5 (`texelFetch`, values * 255):
 
 | texel | R | G | B |
 |---|---|---|---|
-| 0 | the block's own id from your `block.properties`, low byte | high byte | flags: 1 = custom colour, 2 = flicker |
+| 0 | the block's own id from your `block.properties`, low byte | high byte | flags: 1 = custom colour, 2 = animated |
 | 1 | colour R | colour G | colour B |
-| 2 | intensity 1-15 | flicker speed 1-20 | flicker strength 0-100 % |
+| 2 | intensity 1-15 | flicker speed 1-20 | flicker strength 0-100 % (0 for the other animations) |
+| 3 | kind: 0 flicker, 1 wave, 2 heartbeat | 1 = synced to the song tempo, + curve * 2 (0 smooth, 1 linear, 2 punchy) | depth 0-100 % |
+| 4 | rise % | hold % | fall % (of one cycle; together at most 100) |
+| 5 | cycle length * 100, low byte | high byte (beats when synced, else seconds) | - |
 
-Use the block's own id for everything except the light it gives (so a modded torch is still a torch). For a flicker,
-animate the brightness yourself (the fork uses smooth noise over `frameTimeCounter`, seeded by the block's world
-position). Without the marker the mod only uses ids from your own `block.properties`. The fork's
-`include/lighting/lpv/lumen_color_ids.glsl` reads it; its light volume was widened from `r8ui` to `r32ui` to hold
-the row.
+Two shared texels: `(381, 127)` holds the song tempo in BPM (R low, G high byte) and B = 1 when texels 3-5 exist
+(mod 1.6.0 and up); `(382, 127)` holds the beat on which "Restart beat" was pressed, as a 24-bit fraction of 8 beats
+(R low ... B high). The last texel `(383, 127)` is the signature "LUM" (76, 85, 77): without it, treat every table id
+as a plain torch.
+
+Use the block's own id for everything except the light it gives (so a modded torch is still a torch), and animate
+the brightness yourself:
+- **Flicker** (kind 0): smooth noise over `frameTimeCounter`, seeded by the block's world position.
+- **Waves** (kind 1 and 2): `phase = fract((frameTimeCounter * bpm / 60 - cueBeats) / length)` when synced, else
+  `fract(frameTimeCounter / length + seed)`. The wave rises over the first `rise` of the cycle, stays at 1 for
+  `hold`, falls over `fall` and stays at 0 for the rest; `brightness = 1 - depth * (1 - wave)`. A heartbeat adds a
+  second beat at 75 % strength, 0.22 of a cycle later. Curves: smooth `0.5 - 0.5 cos(pi x)`, linear `x`, punchy `x * x`.
+
+The mod animates held lights with exactly the same maths and the same clock (`frameTimeCounter`), so a held and a
+placed light on the song tempo pulse together. Without the marker the mod only uses ids from your own
+`block.properties`. The fork's `include/lighting/lpv/lumen_color_ids.glsl` (`lumen_animation`) reads it; its light
+volume was widened from `r8ui` to `r32ui` to hold the row.
 
 ## 7. For mod authors
 

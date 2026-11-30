@@ -3,19 +3,24 @@ Heady's Lumen: ShaderLights - to-do
 Ideas are worked out one by one, each fine-tuned and tested before it is built.
 
 
-1.6.0 - more light animations (besides flicker)
------------------------------------------------
-- Presets: pulse, heartbeat (beating), easing.
-- BPM setting, for music videos and build movies.
-- Custom waves: wave type (sine, saw, more), repeat with ease in, ease out, middle length,
-  "linear wave" (0 = flat; find a satisfying value). Better wording needed.
+1.6.0 - more light animations (besides flicker)  [built, in testing]
+-----------------------------------------------------------------------
+Done (test build):
+- Animations: Flicker, Pulse, Heartbeat, Breathe, Wave (sine, triangle, saw up, saw down, square, custom
+  rise / hold / fall / curve). "Depth" = how far it dims (0% = steady).
+- Song tempo (BPM) for every light on "Song tempo"; cycle = 1/4 to 8 beats. Lights on seconds or
+  Flicker are not synced. /lumen beat [bpm] and a "Restart beat" key start the beat on cue.
+- One clock: Iris' frame timer, in the mod (held) and in the forks (placed).
+- Flicker tab merged into a new Animations tab (after Light items); Light items rows only have
+  Animation Auto / On / Off.
+- Held: smooth in the PhotonFork (colour x level), whole light levels elsewhere.
+- Placed: PhotonFork and KappaPT personal build, through 3 extra light-table texels per row.
+Still open:
 - Rework the default selection of flicker groups and Immersion mode.
+- Fine-tune the preset shapes (pulse 8/0/55 punchy, heartbeat 6/0/18 + second beat at 22% / 75%,
+  breathe 50/0/50 smooth) after testing in game.
+- Maybe: heartbeat second beat as sliders; a per-light offset ("phase") for chases along a row.
 Notes:
-- Held lights: same route as flicker (light level, grey signal in the forks).
-- Placed lights: forks only; the light table needs extra values per row (type, BPM, wave, easing).
-- BPM sync: the mod and the shader pack keep separate clocks; use one clock (Iris' frame timer)
-  and add a way to start the beat on cue.
-- Whole light levels make slow waves steppy in other packs; smooth in the forks.
 - KappaPT averages light over many frames: fast beats smear there.
 
 

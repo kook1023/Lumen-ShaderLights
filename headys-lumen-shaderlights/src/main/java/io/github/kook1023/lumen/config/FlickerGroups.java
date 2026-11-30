@@ -1,6 +1,6 @@
 package io.github.kook1023.lumen.config;
 
-import io.github.kook1023.lumen.config.LumenConfig.FlickerMode;
+import io.github.kook1023.lumen.config.LumenConfig.AnimationMode;
 import io.github.kook1023.lumen.config.LumenConfig.FlickerPreset;
 import net.minecraft.resources.ResourceLocation;
 
@@ -8,15 +8,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Which lights flicker. A light (held item or placed block, by its id) belongs to at most one group; vanilla ids
- * are listed, modded ids are sorted by their name ("..._torch", "...lantern", ...).
+ * Which lights animate (Animations tab). A light (held item or placed block, by its id) belongs to at most one group;
+ * vanilla ids are listed, modded ids are sorted by their name ("..._torch", "...lantern", ...).
+ * (Called FlickerGroups because before 1.6.0 flicker was the only animation.)
  */
 public final class FlickerGroups {
     public enum Group { TORCHES, LANTERNS, FIRE, REDSTONE, SEA, NETHER, FROGLIGHTS, CAVE }
-
-    /** Speed (changes per second) and strength (0..1 of the intensity) of a flickering light. */
-    public record Spec(float speed, float strength) {
-    }
 
     private static final Map<String, Group> VANILLA = Map.ofEntries(
             Map.entry("torch", Group.TORCHES), Map.entry("wall_torch", Group.TORCHES),
@@ -130,33 +127,40 @@ public final class FlickerGroups {
     }
 
     /**
-     * How (and whether) a light flickers.
+     * How (and whether) a light animates.
+     *
+     * Whether: its Animation switch in your list (On / Off), or on Auto the mode and groups of the Animations tab.
+     * How: its own settings in the Animations tab, or (not in your list) a flicker at the tab's default speed and
+     * strength.
      *
      * @param id     the held item's or placed block's id
      * @param entry  its row in your Light items list, or null
      * @param alsoAs a second id to sort it by if its own id fits no group (its "Pretend to be"), or null
-     * @return the flicker, or null for a steady light
+     * @return the animation, or null for a steady light
      */
-    public static Spec resolve(LumenConfig cfg, ResourceLocation id, LumenConfig.Entry entry, ResourceLocation alsoAs) {
-        FlickerMode mode = entry == null ? FlickerMode.FOLLOW : entry.flickerMode();
-        if (mode == FlickerMode.ON) {
-            return new Spec(clamp(entry.flickerSpeed, 1, 20), clamp(entry.flickerStrength, 5, 100) / 100f);
+    public static Animation.Spec resolve(LumenConfig cfg, ResourceLocation id, LumenConfig.Entry entry,
+                                         ResourceLocation alsoAs) {
+        AnimationMode mode = entry == null ? AnimationMode.AUTO : entry.animationMode();
+        Animation.Spec own = entry != null
+                ? Animation.of(entry)
+                : Animation.Spec.flicker(clamp(cfg.defaultFlickerSpeed, 1, 20), clamp(cfg.defaultFlickerStrength, 5, 100) / 100f);
+        if (!own.moves()) {
+            return null; // depth 0: a steady light
         }
-        Spec defaults = new Spec(clamp(cfg.defaultFlickerSpeed, 1, 20), clamp(cfg.defaultFlickerStrength, 5, 100) / 100f);
-        if (cfg.flickerPreset == FlickerPreset.ALL) {
-            return defaults; // "Flicker all lights" also overrides rows set to Off
+        if (mode == AnimationMode.ON || cfg.flickerPreset == FlickerPreset.ALL) {
+            return own; // "Animate all lights" also overrides rows set to Off
         }
-        if (mode == FlickerMode.OFF) {
+        if (mode == AnimationMode.OFF) {
             return null;
         }
         if (cfg.flickerPreset == FlickerPreset.IMMERSION) {
-            return inImmersion(id) || (groupOf(id) == null && inImmersion(alsoAs)) ? defaults : null;
+            return inImmersion(id) || (groupOf(id) == null && inImmersion(alsoAs)) ? own : null;
         }
         Group g = groupOf(id);
         if (g == null) {
             g = groupOf(alsoAs);
         }
-        return groupOn(cfg, g) ? defaults : null;
+        return groupOn(cfg, g) ? own : null;
     }
 
     private static int clamp(int v, int min, int max) {

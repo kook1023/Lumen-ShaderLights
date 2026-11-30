@@ -1,5 +1,6 @@
 package io.github.kook1023.lumen.config.gui;
 
+import io.github.kook1023.lumen.config.Animation;
 import io.github.kook1023.lumen.config.Colors;
 import io.github.kook1023.lumen.config.LightPalette;
 import io.github.kook1023.lumen.config.LumenConfig;
@@ -16,7 +17,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.BiFunction;
@@ -41,9 +44,7 @@ public final class ClothConfigScreen {
         AbstractConfigListEntry<Integer> saturation;
         ColorPreviewEntry preview;
         AbstractConfigListEntry<String> pretend;
-        AbstractConfigListEntry<LumenConfig.FlickerMode> flicker;
-        AbstractConfigListEntry<Integer> flickerSpeed;
-        AbstractConfigListEntry<Integer> flickerStrength;
+        AbstractConfigListEntry<LumenConfig.AnimationMode> animation;
         int originalHue;
         int originalSaturation;
 
@@ -72,15 +73,18 @@ public final class ClothConfigScreen {
             return Component.literal(Colors.toHex(storedRgb()) + "  |  " + level.getValue() + "/15");
         }
 
-        /** Reads the widgets back into a fresh entry. */
-        LumenConfig.Entry toEntry() {
+        /**
+         * Reads the widgets back into a fresh entry. The Animations-tab settings are copied from the old entry
+         * here, and the Animations tab's widgets are written over them afterwards ({@link #applyAnimations}).
+         */
+        LumenConfig.Entry toEntry(Map<LumenConfig.Entry, LumenConfig.Entry> origin) {
             LumenConfig.Entry e = new LumenConfig.Entry();
+            e.copyAnimationFrom(data);
+            origin.put(e, data);
             e.id = id.getValue() == null ? "" : id.getValue().trim();
             e.level = level.getValue();
             e.pretendToBe = pretend.getValue() == null ? "" : pretend.getValue().trim();
-            e.flicker = flicker.getValue().name().toLowerCase(Locale.ROOT);
-            e.flickerSpeed = flickerSpeed.getValue();
-            e.flickerStrength = flickerStrength.getValue();
+            e.animation = Animation.name(animation.getValue());
             // The colour is kept even when "Use custom colour" is off, so switching it back on restores it
             boolean moved = hue.getValue() != originalHue || saturation.getValue() != originalSaturation;
             boolean had = Colors.parseHex(data.color) >= 0;
@@ -95,17 +99,76 @@ public final class ClothConfigScreen {
         }
     }
 
+    /** One item in the Animations tab: how that light animates. */
+    private static final class AnimRow {
+        final LumenConfig.Entry data;
+        AbstractConfigListEntry<Animation.Type> type;
+        AbstractConfigListEntry<Integer> speed;
+        AbstractConfigListEntry<Integer> strength;
+        AbstractConfigListEntry<Animation.Tempo> tempo;
+        AbstractConfigListEntry<Animation.Beats> beats;
+        AbstractConfigListEntry<Integer> tenths;
+        AbstractConfigListEntry<Animation.Shape> shape;
+        AbstractConfigListEntry<Integer> rise;
+        AbstractConfigListEntry<Integer> hold;
+        AbstractConfigListEntry<Integer> fall;
+        AbstractConfigListEntry<Animation.Curve> curve;
+        AbstractConfigListEntry<Integer> depth;
+
+        AnimRow(LumenConfig.Entry data) {
+            this.data = data;
+        }
+
+        void writeTo(LumenConfig.Entry e) {
+            e.animationType = Animation.name(type.getValue());
+            e.flickerSpeed = speed.getValue();
+            e.flickerStrength = strength.getValue();
+            e.tempo = Animation.name(tempo.getValue());
+            e.beatsPerCycle = beats.getValue().value;
+            e.cycleSeconds = tenths.getValue() / 10f;
+            e.waveShape = Animation.name(shape.getValue());
+            e.rise = rise.getValue();
+            e.hold = hold.getValue();
+            e.fall = fall.getValue();
+            e.curve = Animation.name(curve.getValue());
+            e.depth = depth.getValue();
+        }
+    }
+
+    /** Links the Light items tab and the Animations tab, which edit the same entries, while saving. */
+    private static final class SaveLink {
+        /** new entry (from the Light items tab) -> the entry it was made from */
+        final Map<LumenConfig.Entry, LumenConfig.Entry> origin = new IdentityHashMap<>();
+        /** original entry -> its widgets in the Animations tab */
+        final Map<LumenConfig.Entry, AnimRow> animations = new IdentityHashMap<>();
+    }
+
+    /** Runs after every widget saved: writes the Animations tab into the entries the Light items tab produced. */
+    private static void applyAnimations(SaveLink link) {
+        for (LumenConfig.Entry e : LumenConfig.get().items) {
+            LumenConfig.Entry from = link.origin.get(e);
+            AnimRow row = from == null ? null : link.animations.get(from);
+            if (row != null) {
+                row.writeTo(e);
+            }
+        }
+    }
+
     /**
-     * @param tab the tab to open on: 1 = General, 2 = Light items, 3 = Handheld, 4 = Placed blocks, 5 = Flicker
+     * @param tab the tab to open on: 1 = General, 2 = Light items, 3 = Animations, 4 = Handheld, 5 = Placed blocks
      *            (/lumen config 1-5)
      */
     public static Screen create(Screen parent, int tab) {
         LumenConfig current = LumenConfig.get();
+        SaveLink link = new SaveLink();
 
         ConfigBuilder builder = ConfigBuilder.create()
                 .setParentScreen(parent)
                 .setTitle(Component.translatable(KEY + "title"))
-                .setSavingRunnable(LumenConfig::applyAndSave);
+                .setSavingRunnable(() -> {
+                    applyAnimations(link);
+                    LumenConfig.applyAndSave();
+                });
         ConfigEntryBuilder eb = builder.entryBuilder();
 
         // ---------------------------------------------------------------- General tab
@@ -162,9 +225,7 @@ public final class ClothConfigScreen {
                     inner.add(row.hue);
                     inner.add(row.saturation);
                     inner.add(row.preview);
-                    inner.add(row.flicker);
-                    inner.add(row.flickerSpeed);
-                    inner.add(row.flickerStrength);
+                    inner.add(row.animation);
                     inner.add(row.pretend);
                     Component title = row.data.id.isBlank()
                             ? Component.translatable(KEY + "item.new")
@@ -180,7 +241,7 @@ public final class ClothConfigScreen {
                 saved -> {
                     List<LumenConfig.Entry> out = new ArrayList<>();
                     for (Row row : saved) {
-                        out.add(row.toEntry());
+                        out.add(row.toEntry(link.origin));
                     }
                     LumenConfig.get().items = out;
                 },
@@ -190,6 +251,59 @@ public final class ClothConfigScreen {
                 true,   // new rows appear at the top, right under the "+" button
                 newCell);
         items.addEntry(itemList);
+
+        // ---------------------------------------------------------------- Animations tab
+        ConfigCategory anim = builder.getOrCreateCategory(Component.translatable(KEY + "category.animations"));
+        anim.addEntry(eb.startTextDescription(Component.translatable(KEY + "anim.help")).build());
+
+        anim.addEntry(eb.startIntSlider(Component.translatable(KEY + "anim.bpm"), current.bpm, 40, 240)
+                .setDefaultValue(120)
+                .setTooltip(Component.translatable(KEY + "anim.bpm.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.bpm.value", v))
+                .setSaveConsumer(v -> LumenConfig.get().bpm = v)
+                .build());
+
+        AbstractConfigListEntry<LumenConfig.FlickerPreset> preset = eb.startEnumSelector(
+                        Component.translatable(KEY + "anim.preset"), LumenConfig.FlickerPreset.class, current.flickerPreset)
+                .setDefaultValue(LumenConfig.FlickerPreset.IMMERSION)
+                .setEnumNameProvider(p -> Component.translatable(KEY + "anim.preset." + p.name().toLowerCase(Locale.ROOT)))
+                .setTooltip(Component.translatable(KEY + "anim.preset.tooltip"))
+                .setSaveConsumer(v -> LumenConfig.get().flickerPreset = v)
+                .build();
+        anim.addEntry(preset);
+
+        // The groups only matter in "Use the groups" mode, so they only show there
+        addGroup(eb, anim, preset, "torches", current.flickerTorches, true, v -> LumenConfig.get().flickerTorches = v);
+        addGroup(eb, anim, preset, "lanterns", current.flickerLanterns, true, v -> LumenConfig.get().flickerLanterns = v);
+        addGroup(eb, anim, preset, "fire", current.flickerFire, true, v -> LumenConfig.get().flickerFire = v);
+        addGroup(eb, anim, preset, "redstone", current.flickerRedstone, false, v -> LumenConfig.get().flickerRedstone = v);
+        addGroup(eb, anim, preset, "sea", current.flickerSea, false, v -> LumenConfig.get().flickerSea = v);
+        addGroup(eb, anim, preset, "nether", current.flickerNether, true, v -> LumenConfig.get().flickerNether = v);
+        addGroup(eb, anim, preset, "froglights", current.flickerFroglights, true, v -> LumenConfig.get().flickerFroglights = v);
+        addGroup(eb, anim, preset, "cave", current.flickerCave, true, v -> LumenConfig.get().flickerCave = v);
+
+        anim.addEntry(eb.startIntSlider(Component.translatable(KEY + "anim.default_speed"), current.defaultFlickerSpeed, 1, 20)
+                .setDefaultValue(6)
+                .setTooltip(Component.translatable(KEY + "anim.default_speed.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.speed.value", v))
+                .setSaveConsumer(v -> LumenConfig.get().defaultFlickerSpeed = v)
+                .build());
+
+        anim.addEntry(eb.startIntSlider(Component.translatable(KEY + "anim.default_strength"), current.defaultFlickerStrength, 5, 100)
+                .setDefaultValue(35)
+                .setTooltip(Component.translatable(KEY + "anim.default_strength.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.percent.value", v))
+                .setSaveConsumer(v -> LumenConfig.get().defaultFlickerStrength = v)
+                .build());
+
+        // One collapsible section per item of your list (as it was when this screen opened)
+        anim.addEntry(eb.startTextDescription(Component.translatable(current.items.isEmpty()
+                ? KEY + "anim.items.empty" : KEY + "anim.items.help")).build());
+        for (LumenConfig.Entry entry : current.items) {
+            AnimRow row = new AnimRow(entry);
+            link.animations.put(entry, row);
+            anim.addEntry(buildAnimation(eb, row));
+        }
 
         // ---------------------------------------------------------------- Handheld tab
         ConfigCategory hand = builder.getOrCreateCategory(Component.translatable(KEY + "category.handheld"));
@@ -231,47 +345,11 @@ public final class ClothConfigScreen {
                 .setSaveConsumer(v -> LumenConfig.get().placedRecolorVanilla = v)
                 .build());
 
-        placed.addEntry(eb.startBooleanToggle(Component.translatable(KEY + "placed_flicker"), current.placedFlicker)
+        placed.addEntry(eb.startBooleanToggle(Component.translatable(KEY + "placed_animate"), current.placedFlicker)
                 .setDefaultValue(true)
-                .setTooltip(Component.translatable(KEY + "placed_flicker.tooltip"))
+                .setTooltip(Component.translatable(KEY + "placed_animate.tooltip"))
                 .setSaveConsumer(v -> LumenConfig.get().placedFlicker = v)
                 .build());
-
-        // ---------------------------------------------------------------- Flicker tab
-        ConfigCategory flick = builder.getOrCreateCategory(Component.translatable(KEY + "category.flicker"));
-        flick.addEntry(eb.startTextDescription(Component.translatable(KEY + "flicker.help")).build());
-
-        AbstractConfigListEntry<LumenConfig.FlickerPreset> preset = eb.startEnumSelector(
-                        Component.translatable(KEY + "flicker.preset"), LumenConfig.FlickerPreset.class, current.flickerPreset)
-                .setDefaultValue(LumenConfig.FlickerPreset.IMMERSION)
-                .setEnumNameProvider(p -> Component.translatable(KEY + "flicker.preset." + p.name().toLowerCase(Locale.ROOT)))
-                .setTooltip(Component.translatable(KEY + "flicker.preset.tooltip"))
-                .setSaveConsumer(v -> LumenConfig.get().flickerPreset = v)
-                .build();
-        flick.addEntry(preset);
-
-        flick.addEntry(eb.startIntSlider(Component.translatable(KEY + "flicker.speed"), current.defaultFlickerSpeed, 1, 20)
-                .setDefaultValue(6)
-                .setTooltip(Component.translatable(KEY + "flicker.speed.tooltip"))
-                .setTextGetter(v -> Component.translatable(KEY + "item.flicker_speed.value", v))
-                .setSaveConsumer(v -> LumenConfig.get().defaultFlickerSpeed = v)
-                .build());
-
-        flick.addEntry(eb.startIntSlider(Component.translatable(KEY + "flicker.strength"), current.defaultFlickerStrength, 5, 100)
-                .setDefaultValue(35)
-                .setTooltip(Component.translatable(KEY + "flicker.strength.tooltip"))
-                .setTextGetter(v -> Component.translatable(KEY + "item.flicker_strength.value", v))
-                .setSaveConsumer(v -> LumenConfig.get().defaultFlickerStrength = v)
-                .build());
-
-        addGroup(eb, flick, preset, "torches", current.flickerTorches, true, v -> LumenConfig.get().flickerTorches = v);
-        addGroup(eb, flick, preset, "lanterns", current.flickerLanterns, true, v -> LumenConfig.get().flickerLanterns = v);
-        addGroup(eb, flick, preset, "fire", current.flickerFire, true, v -> LumenConfig.get().flickerFire = v);
-        addGroup(eb, flick, preset, "redstone", current.flickerRedstone, false, v -> LumenConfig.get().flickerRedstone = v);
-        addGroup(eb, flick, preset, "sea", current.flickerSea, false, v -> LumenConfig.get().flickerSea = v);
-        addGroup(eb, flick, preset, "nether", current.flickerNether, true, v -> LumenConfig.get().flickerNether = v);
-        addGroup(eb, flick, preset, "froglights", current.flickerFroglights, true, v -> LumenConfig.get().flickerFroglights = v);
-        addGroup(eb, flick, preset, "cave", current.flickerCave, true, v -> LumenConfig.get().flickerCave = v);
 
         Screen screen = builder.build();
         // Pick the starting tab. (Cloth's setFallbackCategory does NOT work here: it compares tab names as plain text,
@@ -282,21 +360,119 @@ public final class ClothConfigScreen {
         return screen;
     }
 
-    /** One group switch. Shown in grey (and ignored) while the mode above is not "Use the groups". */
+    /** One group switch. Only shown while the mode above is "Use the groups" (it does nothing in the others). */
     private static void addGroup(ConfigEntryBuilder eb, ConfigCategory cat,
                                  AbstractConfigListEntry<LumenConfig.FlickerPreset> preset, String key, boolean value,
                                  boolean def, java.util.function.Consumer<Boolean> save) {
-        cat.addEntry(eb.startBooleanToggle(Component.translatable(KEY + "flicker.group." + key), value)
+        cat.addEntry(eb.startBooleanToggle(Component.translatable(KEY + "anim.group." + key), value)
                 .setDefaultValue(def)
-                .setTooltip(Component.translatable(KEY + "flicker.group." + key + ".tooltip"))
-                .setYesNoTextSupplier(v -> {
-                    boolean used = preset.getValue() == LumenConfig.FlickerPreset.GROUPS;
-                    Component text = Component.translatable(KEY + (v ? "flicker.yes" : "flicker.no"));
-                    return used ? text : Component.translatable(KEY + "flicker.ignored", text)
-                            .withStyle(net.minecraft.ChatFormatting.DARK_GRAY);
-                })
+                .setTooltip(Component.translatable(KEY + "anim.group." + key + ".tooltip"))
+                .setYesNoTextSupplier(v -> Component.translatable(KEY + (v ? "anim.yes" : "anim.no")))
+                .setDisplayRequirement(() -> preset.getValue() == LumenConfig.FlickerPreset.GROUPS)
                 .setSaveConsumer(save)
                 .build());
+    }
+
+    /** The Animations-tab section of one item; settings that do not apply to the chosen animation are hidden. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static AbstractConfigListEntry buildAnimation(ConfigEntryBuilder eb, AnimRow row) {
+        LumenConfig.Entry d = row.data;
+        row.type = eb.startEnumSelector(Component.translatable(KEY + "anim.type"), Animation.Type.class,
+                        Animation.parse(Animation.Type.class, d.animationType, Animation.Type.FLICKER))
+                .setDefaultValue(Animation.Type.FLICKER)
+                .setEnumNameProvider(v -> Component.translatable(KEY + "anim.type." + v.name().toLowerCase(Locale.ROOT)))
+                .setTooltip(Component.translatable(KEY + "anim.type.tooltip"))
+                .setSaveConsumer(v -> { })
+                .build();
+        AbstractConfigListEntry<Animation.Type> type = row.type;
+        me.shedaniel.clothconfig2.api.Requirement flicker = () -> type.getValue() == Animation.Type.FLICKER;
+        me.shedaniel.clothconfig2.api.Requirement wave = () -> type.getValue() != Animation.Type.FLICKER;
+
+        row.speed = eb.startIntSlider(Component.translatable(KEY + "anim.speed"), d.flickerSpeed, 1, 20)
+                .setDefaultValue(6)
+                .setTooltip(Component.translatable(KEY + "anim.speed.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.speed.value", v))
+                .setDisplayRequirement(flicker)
+                .setSaveConsumer(v -> { })
+                .build();
+        row.strength = eb.startIntSlider(Component.translatable(KEY + "anim.strength"), d.flickerStrength, 5, 100)
+                .setDefaultValue(35)
+                .setTooltip(Component.translatable(KEY + "anim.strength.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.percent.value", v))
+                .setDisplayRequirement(flicker)
+                .setSaveConsumer(v -> { })
+                .build();
+
+        row.tempo = eb.startEnumSelector(Component.translatable(KEY + "anim.tempo"), Animation.Tempo.class,
+                        Animation.parse(Animation.Tempo.class, d.tempo, Animation.Tempo.SONG_BPM))
+                .setDefaultValue(Animation.Tempo.SONG_BPM)
+                .setEnumNameProvider(v -> Component.translatable(KEY + "anim.tempo." + v.name().toLowerCase(Locale.ROOT)))
+                .setTooltip(Component.translatable(KEY + "anim.tempo.tooltip"))
+                .setDisplayRequirement(wave)
+                .setSaveConsumer(v -> { })
+                .build();
+        AbstractConfigListEntry<Animation.Tempo> tempo = row.tempo;
+
+        row.beats = eb.startEnumSelector(Component.translatable(KEY + "anim.beats"), Animation.Beats.class,
+                        Animation.Beats.nearest(d.beatsPerCycle))
+                .setDefaultValue(Animation.Beats.ONE)
+                .setEnumNameProvider(v -> Component.translatable(KEY + "anim.beats." + v.name().toLowerCase(Locale.ROOT)))
+                .setTooltip(Component.translatable(KEY + "anim.beats.tooltip"))
+                .setDisplayRequirement(() -> wave.check() && tempo.getValue() == Animation.Tempo.SONG_BPM)
+                .setSaveConsumer(v -> { })
+                .build();
+        row.tenths = eb.startIntSlider(Component.translatable(KEY + "anim.seconds"),
+                        Math.round(Math.max(0.2f, Math.min(10f, d.cycleSeconds)) * 10f), 2, 100)
+                .setDefaultValue(20)
+                .setTooltip(Component.translatable(KEY + "anim.seconds.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.seconds.value", String.format(Locale.ROOT, "%.1f", v / 10f)))
+                .setDisplayRequirement(() -> wave.check() && tempo.getValue() == Animation.Tempo.SECONDS)
+                .setSaveConsumer(v -> { })
+                .build();
+
+        row.shape = eb.startEnumSelector(Component.translatable(KEY + "anim.shape"), Animation.Shape.class,
+                        Animation.parse(Animation.Shape.class, d.waveShape, Animation.Shape.SINE))
+                .setDefaultValue(Animation.Shape.SINE)
+                .setEnumNameProvider(v -> Component.translatable(KEY + "anim.shape." + v.name().toLowerCase(Locale.ROOT)))
+                .setTooltip(Component.translatable(KEY + "anim.shape.tooltip"))
+                .setDisplayRequirement(() -> type.getValue() == Animation.Type.WAVE)
+                .setSaveConsumer(v -> { })
+                .build();
+        AbstractConfigListEntry<Animation.Shape> shape = row.shape;
+        me.shedaniel.clothconfig2.api.Requirement custom =
+                () -> type.getValue() == Animation.Type.WAVE && shape.getValue() == Animation.Shape.CUSTOM;
+
+        row.rise = percent(eb, "anim.rise", d.rise, 50, custom);
+        row.hold = percent(eb, "anim.hold", d.hold, 0, custom);
+        row.fall = percent(eb, "anim.fall", d.fall, 50, custom);
+        row.curve = eb.startEnumSelector(Component.translatable(KEY + "anim.curve"), Animation.Curve.class,
+                        Animation.parse(Animation.Curve.class, d.curve, Animation.Curve.SMOOTH))
+                .setDefaultValue(Animation.Curve.SMOOTH)
+                .setEnumNameProvider(v -> Component.translatable(KEY + "anim.curve." + v.name().toLowerCase(Locale.ROOT)))
+                .setTooltip(Component.translatable(KEY + "anim.curve.tooltip"))
+                .setDisplayRequirement(custom)
+                .setSaveConsumer(v -> { })
+                .build();
+        row.depth = percent(eb, "anim.depth", d.depth, 60, wave);
+
+        List<AbstractConfigListEntry> inner = new ArrayList<>(List.of(row.type, row.speed, row.strength, row.tempo,
+                row.beats, row.tenths, row.shape, row.rise, row.hold, row.fall, row.curve, row.depth));
+        Component title = Component.translatable(KEY + "anim.item.title", d.id,
+                Component.translatable(KEY + "item.animation." + d.animationMode().name().toLowerCase(Locale.ROOT)));
+        return eb.startSubCategory(title, inner)
+                .setTooltip(Component.translatable(KEY + "anim.item.tooltip", d.id))
+                .build();
+    }
+
+    private static AbstractConfigListEntry<Integer> percent(ConfigEntryBuilder eb, String key, int value, int def,
+                                                            me.shedaniel.clothconfig2.api.Requirement show) {
+        return eb.startIntSlider(Component.translatable(KEY + key), Math.max(0, Math.min(100, value)), 0, 100)
+                .setDefaultValue(def)
+                .setTooltip(Component.translatable(KEY + key + ".tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.percent.value", v))
+                .setDisplayRequirement(show)
+                .setSaveConsumer(v -> { })
+                .build();
     }
 
     private static void buildWidgets(ConfigEntryBuilder eb, Row row) {
@@ -343,23 +519,11 @@ public final class ClothConfigScreen {
 
         row.preview = new ColorPreviewEntry(Component.translatable(KEY + "item.preview"), row::previewRgb, row::previewCaption);
 
-        row.flicker = eb.startEnumSelector(Component.translatable(KEY + "item.flicker"),
-                        LumenConfig.FlickerMode.class, d.flickerMode())
-                .setDefaultValue(LumenConfig.FlickerMode.FOLLOW)
-                .setEnumNameProvider(mode -> Component.translatable(KEY + "item.flicker." + mode.name().toLowerCase(Locale.ROOT)))
-                .setTooltip(Component.translatable(KEY + "item.flicker.tooltip"))
-                .build();
-
-        row.flickerSpeed = eb.startIntSlider(Component.translatable(KEY + "item.flicker_speed"), d.flickerSpeed, 1, 20)
-                .setDefaultValue(6)
-                .setTooltip(Component.translatable(KEY + "item.flicker_speed.tooltip"))
-                .setTextGetter(v -> Component.translatable(KEY + "item.flicker_speed.value", v))
-                .build();
-
-        row.flickerStrength = eb.startIntSlider(Component.translatable(KEY + "item.flicker_strength"), d.flickerStrength, 5, 100)
-                .setDefaultValue(35)
-                .setTooltip(Component.translatable(KEY + "item.flicker_strength.tooltip"))
-                .setTextGetter(v -> Component.translatable(KEY + "item.flicker_strength.value", v))
+        row.animation = eb.startEnumSelector(Component.translatable(KEY + "item.animation"),
+                        LumenConfig.AnimationMode.class, d.animationMode())
+                .setDefaultValue(LumenConfig.AnimationMode.AUTO)
+                .setEnumNameProvider(mode -> Component.translatable(KEY + "item.animation." + mode.name().toLowerCase(Locale.ROOT)))
+                .setTooltip(Component.translatable(KEY + "item.animation.tooltip"))
                 .build();
 
         row.pretend = eb.startStringDropdownMenu(Component.translatable(KEY + "item.pretend"), d.pretendToBe)

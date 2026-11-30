@@ -6,7 +6,7 @@ item you choose, give off **dynamic light in Iris shader packs**. Each item can 
 handheld-light values Iris passes to the shader pack.
 
 Companion shader pack: **Heady's Lumen: ShaderPack_PhotonFork**, a small Photon fork that shows the exact colour,
-intensity and flicker, held and placed. Download it from the [`shaderpack`](shaderpack) folder (see below).
+intensity and animation, held and placed. Download it from the [`shaderpack`](shaderpack) folder (see below).
 
 ## What it does
 - **Modded torches and lanterns light up automatically** (toggle in the config), each as its vanilla counterpart:
@@ -14,18 +14,25 @@ intensity and flicker, held and placed. Download it from the [`shaderpack`](shad
   `lantern`, and `copper_torch` / `copper_lantern` (green). Any other id ending in `torch` acts as a normal torch.
   Built in as well: a **glow ink sac** glows teal (#59FFE6, intensity 8) in your hand.
 - **Your Light items list**: per item an **intensity** (1-15), a **colour** (hue + saturation sliders with a live
-  preview box), an optional **"Pretend to be"** item, and **Flicker**: *Follow group* (default), *On* (with its own
-  speed and strength) or *Off*.
-- **Flicker** like a flame, held and placed. The **Flicker** tab decides for every light that follows it: the group
-  switches (torches, lanterns, fire, nether, froglights and cave lights on; redstone and sea lights off), **Immersion
-  mode** (default: a hand-picked set of lights that would really flicker) or **Flicker all lights**, with a default
-  speed and strength.
+  preview box), an optional **"Pretend to be"** item, and **Animation**: *Auto* (default: its group decides), *On*
+  or *Off*.
+- **Animations**, held and placed: **Flicker** (a random flame), **Pulse** (a quick flash that fades), **Heartbeat**
+  (two thumps, then a pause), **Breathe** (a slow ease in and out) and **Wave** (sine, triangle, saw up, saw down,
+  square, or your own rise / hold / fall / curve). **Depth** sets how far a wave dims (0% = steady, 100% = fully dark).
+  Set each item's animation in the **Animations** tab.
+- **Song tempo (BPM)**: a cycle can last ¼ to 8 beats of one shared song tempo, so every synced light, held or
+  placed, pulses in step. Start the beat on cue with `/lumen beat` (or `/lumen beat 128` to set the tempo too), or
+  with the **Restart beat** key (unbound by default: Options > Controls > Key Binds > Heady's Lumen). A cycle in
+  **seconds** instead runs on its own, light by light.
+- **Which lights animate on Auto**: **Immersion mode** (default: a hand-picked set of lights that would really
+  flicker), the **group** switches (torches, lanterns, fire, nether, froglights and cave lights on; redstone and sea
+  lights off) or **all lights**. Lights not in your list flicker with a default speed and strength.
 - **Vanilla items can be overridden**: add e.g. `minecraft:torch` with a pink colour and your settings win over the
   shader pack's own torch colour.
 - Intensity in your list is used exactly (it can also dim); auto-detected torches only ever get brighter.
 - **Placed lights**: placed modded torches and lanterns glow like the vanilla light they act as, by the same rules
   (your list, then auto-detect). Colours come from the pack's own table; the brightness is the block's own. With
-  the PhotonFork, placed lights show your exact colour and intensity and can flicker, through the mod's light table
+  the PhotonFork, placed lights show your exact colour and intensity and can animate, through the mod's light table
   (a small texture the pack reads). It
   also stops packs such as Kappa from treating a modded torch as a solid block that casts a full block of shadow.
   Potted plants follow the plant's entry (`minecraft:torchflower` also covers a potted torchflower). On by default,
@@ -80,9 +87,11 @@ artifact, and pushing a tag like `v1.5.0` publishes it as a Release.
 |---|---|
 | `/lumen config` or `/lumen config 1` | open the config screen on the **General** tab |
 | `/lumen config 2` | open it on the **Light items** tab |
-| `/lumen config 3` | open it on the **Handheld** tab |
-| `/lumen config 4` | open it on the **Placed blocks** tab |
-| `/lumen config 5` | open it on the **Flicker** tab |
+| `/lumen config 3` | open it on the **Animations** tab |
+| `/lumen config 4` | open it on the **Handheld** tab |
+| `/lumen config 5` | open it on the **Placed blocks** tab |
+| `/lumen beat` | restart the beat: every light on the song tempo starts its cycle now (there is also a key for it) |
+| `/lumen beat <40-240>` | set the song tempo in BPM and restart the beat |
 | `/lumen addheld` | add the item in your main hand to your list (works instantly) |
 | `/lumen guide` | a short how-to in chat; click a line to open the right settings |
 | `/lumen info` | every command with what it does; click one to put it in the chat box |
@@ -93,8 +102,8 @@ artifact, and pushing a tag like `v1.5.0` publishes it as a Release.
 ## Config
 **In game:** Mod Menu -> Heady's Lumen: ShaderLights -> Configure, or `/lumen config`. Tabs: **General** (on/off,
 auto-detect, the fallbacks used for both held and placed lights), **Light items** (your list: press **+** to add a row
-and **X** to remove one), **Handheld** (how the light in your hand reaches the pack) and **Placed blocks**. Saving
-applies immediately.
+and **X** to remove one), **Animations** (song tempo, which lights animate, and how each item animates), **Handheld**
+(how the light in your hand reaches the pack) and **Placed blocks**. Saving applies immediately.
 
 **By file:** `config/headys_lumen.json`, then `/lumen reload` (or rejoin the world).
 
@@ -109,6 +118,7 @@ applies immediately.
       "placedLights": true,
       "placedRecolorVanilla": true,
       "placedFlicker": true,
+      "bpm": 120,
       "flickerPreset": "IMMERSION",
       "defaultFlickerSpeed": 6,
       "defaultFlickerStrength": 35,
@@ -124,7 +134,7 @@ applies immediately.
       "items": [
         { "id": "minecraft:torch",       "level": 14, "color": "#FF8CD9", "pretendToBe": "" },
         { "id": "examplemod:blue_torch", "level": 12, "color": "#3399FF", "useColor": true, "pretendToBe": "",
-          "flicker": "on", "flickerSpeed": 6, "flickerStrength": 35 },
+          "animation": "on", "animationType": "pulse", "tempo": "song_bpm", "beatsPerCycle": 1.0, "depth": 60 },
         { "id": "examplemod:*_lamp",     "level": 10, "color": "",        "pretendToBe": "minecraft:sea_lantern" }
       ]
     }
@@ -136,27 +146,38 @@ applies immediately.
 - `color`: `#RRGGBB`, or `""` to let the pack decide. `useColor`: `false` lets the pack decide but keeps the colour
   stored (what the "Use custom colour" switch does), so switching it back on restores it.
 - `pretendToBe`: any item id, or `""` for automatic.
-- `flicker`: `"follow"` (default: the Flicker tab decides), `"on"` (with `flickerSpeed` 1-20 and `flickerStrength`
-  5-100, how far it dims as % of the intensity) or `"off"`. Older files with `true` / `false` still load (as on /
-  follow). The held light flickers in packs that use the held light level (PhotonFork, Complementary, BSL, KappaPT)
-  and in Rethinking Voxels; Photon and Solas use a fixed hand-light brightness. Placed, only the PhotonFork shows it.
+- `animation`: `"auto"` (default: the Animations tab decides, by group), `"on"` or `"off"`. Files from before 1.6.0
+  with `"flicker": "follow" / "on" / "off"` (or `true` / `false`) still load.
+- How it animates (the Animations tab): `animationType` `"flicker"` (with `flickerSpeed` 1-20 and `flickerStrength`
+  5-100, how far it dims as % of the intensity), `"pulse"`, `"heartbeat"`, `"breathe"` or `"wave"` (with `waveShape`
+  `"sine"`, `"triangle"`, `"saw_up"`, `"saw_down"`, `"square"` or `"custom"`, which uses `rise`, `hold`, `fall` in % of
+  one cycle and `curve` `"smooth"`, `"linear"` or `"punchy"`). `depth` 0-100: how far a wave dims. `tempo`
+  `"song_bpm"` (a cycle is `beatsPerCycle` 0.25, 0.5, 1, 2, 4 or 8 beats of `bpm`, in step with all other synced
+  lights) or `"seconds"` (a cycle is `cycleSeconds` 0.2-10).
+- The held light animates in packs that use the held light level (PhotonFork, Complementary, BSL, KappaPT) and in
+  Rethinking Voxels; Photon and Solas use a fixed hand-light brightness. Packs other than the PhotonFork only take
+  whole light levels, so slow, shallow waves move in steps there. Placed, only the PhotonFork (and the KappaPT
+  personal build) shows it.
 - `rgbIdMode`: `AUTO`, `ON` or `OFF` (the Rethinking Voxels colour-in-id trick).
 - `matchRenderedItem`: also change how your items are drawn (needed for Rethinking Voxels beta 9).
 - `placedLights`: give placed modded lights the id of the vanilla light they act as.
 - `placedRecolorVanilla`: also change placed vanilla blocks that your list recolours (e.g. a pink `minecraft:torch`).
-- `placedFlicker`: lights that flicker also flicker when placed, in packs that read the light table (the PhotonFork).
-  No extra cost: the pack animates it.
-- `flickerPreset`: `IMMERSION` (default), `GROUPS` (the `flicker...` switches decide) or `ALL` (every light, even rows
-  set to off). `defaultFlickerSpeed` / `defaultFlickerStrength` are used for every light that flickers because of these.
+- `placedFlicker`: lights that animate also animate when placed, in packs that read the light table (the PhotonFork).
+  No extra cost: the pack animates them.
+- `bpm`: the song tempo, 40-240.
+- `flickerPreset`: which lights animate on `"auto"`: `IMMERSION` (default), `GROUPS` (the `flicker...` switches
+  decide) or `ALL` (every light, even items set to off). Lights not in your list flicker with `defaultFlickerSpeed` /
+  `defaultFlickerStrength`. (These names still say "flicker" so older files keep working.)
 
 ## Heady's Lumen: ShaderPack_PhotonFork
 A fork of **Photon** by SixthSurge with **coloured lights switched on by default**, made to show everything the mod
 can do:
 - **In your hand:** it reads Iris' `heldBlockLightColor`, so modded and recoloured items show the exact colour you
   pick, and their intensity controls brightness and reach. Items Photon already knows look exactly like in Photon,
-  and they flicker too.
-- **Placed:** it reads the mod's light table, so placed lights show your exact colour and brightness and flicker like
-  a flame. The pack animates the flicker, so it costs no extra performance.
+  and they animate too, smoothly (not in whole light levels).
+- **Placed:** it reads the mod's light table, so placed lights show your exact colour and brightness and animate in
+  the same rhythm as your hand: flicker, pulse, heartbeat, breathe or wave, synced to the song tempo. The pack
+  animates them, so it costs no extra performance.
 
 **Download:** [`shaderpack/Heady's Lumen - ShaderPack_PhotonFork.zip`](shaderpack) and drop it into
 `.minecraft/shaderpacks`. The file is called `Heady's Lumen - ShaderPack_PhotonFork.zip` because file names cannot

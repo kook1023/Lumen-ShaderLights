@@ -34,17 +34,55 @@ public final class LumenConfig {
         /** Item the shader should think this is (e.g. "minecraft:sea_lantern"), or "" for automatic. */
         public String pretendToBe = "";
         /**
-         * "follow" (the Flicker tab decides, by group), "on" (always, with this row's speed and strength) or "off".
-         * Older files stored true/false here: true reads as "on", false as "follow".
+         * "auto" (the Animations tab decides, by group), "on" (always) or "off" (a steady light).
+         * HOW it animates is set per item in the Animations tab (the fields below).
          */
-        public String flicker = "follow";
-        /** Flicker speed 1-20 (roughly changes per second), used when flicker is "on". */
-        public int flickerSpeed = 6;
-        /** How much the flicker dims, in percent of the intensity (5-100), used when flicker is "on". */
-        public int flickerStrength = 35;
+        public String animation = null;
+        /** Before 1.6.0: "follow" / "on" / "off" (or true/false). Read once into {@link #animation}, then dropped. */
+        public String flicker = null;
 
-        public FlickerMode flickerMode() {
-            return FlickerMode.parse(flicker);
+        // ---- Animations tab, per item
+        /** "flicker", "pulse", "heartbeat", "breathe" or "wave" (see {@link Animation.Type}). */
+        public String animationType = "flicker";
+        /** Flicker speed 1-20 (roughly changes per second). */
+        public int flickerSpeed = 6;
+        /** How much the flicker dims, in percent of the intensity (5-100). */
+        public int flickerStrength = 35;
+        /** "song_bpm" (one cycle = some beats of the song tempo, synced) or "seconds" (each light on its own). */
+        public String tempo = "song_bpm";
+        /** Beats per cycle with tempo "song_bpm": 0.25, 0.5, 1, 2, 4 or 8. */
+        public float beatsPerCycle = 1f;
+        /** Seconds per cycle with tempo "seconds": 0.2 - 10. */
+        public float cycleSeconds = 2f;
+        /** Type "wave": "sine", "triangle", "saw_up", "saw_down", "square" or "custom". */
+        public String waveShape = "sine";
+        /** Shape "custom": rise (ease in), hold (time at full) and fall (ease out), in percent of one cycle. */
+        public int rise = 50;
+        public int hold = 0;
+        public int fall = 50;
+        /** Shape "custom": "smooth", "linear" or "punchy". */
+        public String curve = "smooth";
+        /** How far the wave dims, in percent of the intensity: 0 = steady, 100 = fully dark at the bottom. */
+        public int depth = 60;
+
+        public AnimationMode animationMode() {
+            return AnimationMode.parse(animation != null ? animation : flicker);
+        }
+
+        /** Copies the Animations-tab settings (not the on/auto/off switch) from {@code o}. */
+        public void copyAnimationFrom(Entry o) {
+            animationType = o.animationType;
+            flickerSpeed = o.flickerSpeed;
+            flickerStrength = o.flickerStrength;
+            tempo = o.tempo;
+            beatsPerCycle = o.beatsPerCycle;
+            cycleSeconds = o.cycleSeconds;
+            waveShape = o.waveShape;
+            rise = o.rise;
+            hold = o.hold;
+            fall = o.fall;
+            curve = o.curve;
+            depth = o.depth;
         }
 
         public Entry() {
@@ -72,13 +110,15 @@ public final class LumenConfig {
     public boolean placedLights = true;
     /** Placed blocks: also change placed VANILLA blocks that your list recolours (e.g. a pink minecraft:torch). */
     public boolean placedRecolorVanilla = true;
-    /** Placed blocks: lights that flicker also flicker when placed (packs that support it: the PhotonFork). */
+    /** Placed blocks: lights that animate also animate when placed (packs with the light table: the PhotonFork). */
     public boolean placedFlicker = true;
 
-    // ---- Flicker tab
-    /** Which lights flicker when their row says "Follow group" (or they are not in your list). */
+    // ---- Animations tab (the JSON names still say "flicker" so files from before 1.6.0 keep working)
+    /** Song tempo for every light whose tempo is "song_bpm" (40-240). */
+    public int bpm = 120;
+    /** Which lights animate when their Animation is "Auto" (or they are not in your list). */
     public FlickerPreset flickerPreset = FlickerPreset.IMMERSION;
-    /** Speed (1-20) and strength (5-100 %) for lights that flicker because of the Flicker tab. */
+    /** Flicker speed (1-20) and strength (5-100 %) for lights NOT in your list that animate because of their group. */
     public int defaultFlickerSpeed = 6;
     public int defaultFlickerStrength = 35;
     public boolean flickerTorches = true;
@@ -100,21 +140,21 @@ public final class LumenConfig {
      */
     public enum IdColorMode { AUTO, ON, OFF }
 
-    /** A row's Flicker setting. */
-    public enum FlickerMode {
-        FOLLOW, ON, OFF;
+    /** A row's Animation switch: AUTO = its group decides (Animations tab), ON = always, OFF = steady. */
+    public enum AnimationMode {
+        AUTO, ON, OFF;
 
-        static FlickerMode parse(String s) {
+        static AnimationMode parse(String s) {
             String v = s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
             return switch (v) {
                 case "on", "true" -> ON;
                 case "off" -> OFF;
-                default -> FOLLOW;
+                default -> AUTO; // also "follow" from before 1.6.0
             };
         }
     }
 
-    /** Flicker tab: GROUPS = the group switches decide; IMMERSION = a hand-picked set; ALL = every light. */
+    /** Which lights animate on "Auto": GROUPS = the group switches decide; IMMERSION = a hand-picked set; ALL = every light. */
     public enum FlickerPreset { GROUPS, IMMERSION, ALL }
 
     public static LumenConfig get() {
@@ -217,6 +257,7 @@ public final class LumenConfig {
         if (flickerPreset == null) {
             flickerPreset = FlickerPreset.IMMERSION;
         }
+        bpm = Math.max(40, Math.min(240, bpm));
         defaultFlickerSpeed = Math.max(1, Math.min(20, defaultFlickerSpeed));
         defaultFlickerStrength = Math.max(5, Math.min(100, defaultFlickerStrength));
         List<Entry> clean = new ArrayList<>();
@@ -230,9 +271,21 @@ public final class LumenConfig {
                 int rgb = Colors.parseHex(e.color);
                 e.color = rgb < 0 ? "" : Colors.toHex(rgb);
                 e.pretendToBe = text(e.pretendToBe).toLowerCase(Locale.ROOT);
-                e.flicker = e.flickerMode().name().toLowerCase(Locale.ROOT);
+                // Files from before 1.6.0 kept the switch in "flicker"
+                e.animation = Animation.name(e.animationMode());
+                e.flicker = null;
+                e.animationType = Animation.name(Animation.parse(Animation.Type.class, e.animationType, Animation.Type.FLICKER));
                 e.flickerSpeed = Math.max(1, Math.min(20, e.flickerSpeed));
                 e.flickerStrength = Math.max(5, Math.min(100, e.flickerStrength));
+                e.tempo = Animation.name(Animation.parse(Animation.Tempo.class, e.tempo, Animation.Tempo.SONG_BPM));
+                e.beatsPerCycle = Animation.Beats.nearest(e.beatsPerCycle).value;
+                e.cycleSeconds = Math.round(Math.max(0.2f, Math.min(10f, e.cycleSeconds)) * 10f) / 10f;
+                e.waveShape = Animation.name(Animation.parse(Animation.Shape.class, e.waveShape, Animation.Shape.SINE));
+                e.rise = Math.max(0, Math.min(100, e.rise));
+                e.hold = Math.max(0, Math.min(100, e.hold));
+                e.fall = Math.max(0, Math.min(100, e.fall));
+                e.curve = Animation.name(Animation.parse(Animation.Curve.class, e.curve, Animation.Curve.SMOOTH));
+                e.depth = Math.max(0, Math.min(100, e.depth));
                 clean.add(e);
             }
         }

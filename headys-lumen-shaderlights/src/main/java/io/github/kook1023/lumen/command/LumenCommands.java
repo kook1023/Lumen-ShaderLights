@@ -26,7 +26,9 @@ import net.minecraft.world.item.ItemStack;
  *   /lumen removeheld    remove the item in your main hand from your list
  *   /lumen status        what the mod, Iris and the shader pack are doing right now
  *   /lumen config        open the config screen on tab 1 (General)
- *   /lumen config 1-5    open it on tab 1 (General), 2 (Light items), 3 (Handheld), 4 (Placed blocks) or 5 (Flicker)
+ *   /lumen config 1-5    open it on tab 1 (General), 2 (Light items), 3 (Animations), 4 (Handheld) or 5 (Placed blocks)
+ *   /lumen beat          restart the beat: every light synced to the song tempo starts its cycle now
+ *   /lumen beat 40-240   set the song tempo (BPM) and restart the beat
  * </pre>
  */
 public final class LumenCommands {
@@ -48,6 +50,10 @@ public final class LumenCommands {
                         .executes(ctx -> addHeld(ctx.getSource())))
                 .then(ClientCommandManager.literal("removeheld")
                         .executes(ctx -> removeHeld(ctx.getSource())))
+                .then(ClientCommandManager.literal("beat")
+                        .executes(ctx -> beat(ctx.getSource(), 0))
+                        .then(ClientCommandManager.argument("bpm", IntegerArgumentType.integer(40, 240))
+                                .executes(ctx -> beat(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "bpm")))))
                 .then(ClientCommandManager.literal("status")
                         .executes(ctx -> status(ctx.getSource())))
                 .then(ClientCommandManager.literal("config")
@@ -62,13 +68,14 @@ public final class LumenCommands {
                 .withStyle(net.minecraft.ChatFormatting.GOLD));
         src.sendFeedback(Component.literal(" 1. Turn on a shader pack and hold a modded torch: it lights up by itself."));
         guideLine(src, " 2. Add the item in your hand to your list", "/lumen addheld", false);
-        guideLine(src, " 3. Set its colour, intensity and flicker (Light items)", "/lumen config 2", true);
-        guideLine(src, " 4. Choose what flickers: groups or Immersion mode (Flicker)", "/lumen config 5", true);
-        guideLine(src, " 5. Placed lights (Placed blocks)", "/lumen config 4", true);
-        guideLine(src, " 6. Hand light options (Handheld)", "/lumen config 3", true);
-        guideLine(src, " 7. Something not lighting up? See what the mod does", "/lumen status", true);
-        guideLine(src, " 8. Remove the item in your hand from your list", "/lumen removeheld", false);
-        src.sendFeedback(Component.literal(" Placed colours and flicker show fully in Heady's Lumen: ShaderPack_PhotonFork.")
+        guideLine(src, " 3. Set its colour and intensity, and whether it animates (Light items)", "/lumen config 2", true);
+        guideLine(src, " 4. Choose how it animates: flicker, pulse, heartbeat, breathe or a wave (Animations)", "/lumen config 3", true);
+        guideLine(src, " 5. Making a music video? Set the song tempo and start the beat on cue", "/lumen beat 120", false);
+        guideLine(src, " 6. Placed lights (Placed blocks)", "/lumen config 5", true);
+        guideLine(src, " 7. Hand light options (Handheld)", "/lumen config 4", true);
+        guideLine(src, " 8. Something not lighting up? See what the mod does", "/lumen status", true);
+        guideLine(src, " 9. Remove the item in your hand from your list", "/lumen removeheld", false);
+        src.sendFeedback(Component.literal(" Placed colours and animations show fully in Heady's Lumen: ShaderPack_PhotonFork.")
                 .withStyle(net.minecraft.ChatFormatting.GRAY));
         return 1;
     }
@@ -77,13 +84,15 @@ public final class LumenCommands {
     private static int info(FabricClientCommandSource src) {
         src.sendFeedback(Component.literal("Heady's Lumen commands (click one to put it in the chat box)")
                 .withStyle(net.minecraft.ChatFormatting.GOLD));
-        infoLine(src, "/lumen guide", "a short how-to: from your first torch to flicker");
+        infoLine(src, "/lumen guide", "a short how-to: from your first torch to animated lights");
         infoLine(src, "/lumen info", "this list");
         infoLine(src, "/lumen config", "opens the settings on the General tab: on/off, auto-detect, fallbacks");
-        infoLine(src, "/lumen config 2", "Light items: your list, with colour, intensity, flicker and \"Pretend to be\" per item");
-        infoLine(src, "/lumen config 3", "Handheld: how the light in your hand reaches the shader pack");
-        infoLine(src, "/lumen config 4", "Placed blocks: placed lights, and whether they flicker");
-        infoLine(src, "/lumen config 5", "Flicker: Immersion mode, groups or all lights, default speed and strength");
+        infoLine(src, "/lumen config 2", "Light items: your list, with colour, intensity, animation on/off and \"Pretend to be\" per item");
+        infoLine(src, "/lumen config 3", "Animations: song tempo, which lights animate (Immersion mode, groups, all) and how each item animates");
+        infoLine(src, "/lumen config 4", "Handheld: how the light in your hand reaches the shader pack");
+        infoLine(src, "/lumen config 5", "Placed blocks: placed lights, and whether they animate");
+        infoLine(src, "/lumen beat", "restarts the beat: every light on the song tempo starts its cycle now (there is also a key for it)");
+        infoLine(src, "/lumen beat 120", "sets the song tempo to 120 BPM (40-240) and restarts the beat");
         infoLine(src, "/lumen addheld", "adds the item in your main hand to your list; it lights up right away");
         infoLine(src, "/lumen removeheld", "removes the item in your main hand from your list (never a wildcard entry)");
         infoLine(src, "/lumen status", "shows the version, what the mod found in your shader pack and what it sends to it");
@@ -203,14 +212,15 @@ public final class LumenCommands {
             LightMatcher.Match hm = LightMatcher.matchFor(stack);
             src.sendFeedback(Component.literal(" " + hand + ": " + name
                     + " -> light level " + hm.level()
-                    + (hm.flickers() ? ", flickers (speed " + Math.round(hm.flickerSpeed()) + ", strength "
-                            + Math.round(hm.flickerStrength() * 100) + "%)" : "")));
+                    + (hm.animated() ? ", animates: " + hm.anim().describe() : "")));
         }
-        src.sendFeedback(Component.literal("Flicker: " + switch (cfg.flickerPreset) {
+        src.sendFeedback(Component.literal("Animations: " + switch (cfg.flickerPreset) {
             case ALL -> "all lights";
             case IMMERSION -> "immersion mode";
             case GROUPS -> "groups";
-        } + ", default speed " + cfg.defaultFlickerSpeed + ", strength " + cfg.defaultFlickerStrength + "% (/lumen config 5)"));
+        } + "; lights not in your list flicker at speed " + cfg.defaultFlickerSpeed + ", strength "
+                + cfg.defaultFlickerStrength + "%; song tempo " + io.github.kook1023.lumen.iris.BeatClock.describe()
+                + " (/lumen config 3)"));
         src.sendFeedback(Component.literal("Sent to shader: " + IrisBridge.describeSent()));
         src.sendFeedback(Component.literal("Item look: " + RenderedItemBridge.describe()));
         src.sendFeedback(Component.literal("Placed blocks: " + io.github.kook1023.lumen.iris.PlacedLights.describe()));
@@ -229,17 +239,31 @@ public final class LumenCommands {
             sb.append(", as ").append(e.pretendToBe.replace("minecraft:", ""));
         }
         if (e.level > 0) {
-            switch (e.flickerMode()) {
-                case ON -> sb.append(", flicker speed ").append(e.flickerSpeed).append(" strength ")
-                        .append(e.flickerStrength).append('%');
-                case OFF -> sb.append(", no flicker");
-                default -> { } // follows the Flicker tab
+            String how = io.github.kook1023.lumen.config.Animation.of(e).describe();
+            switch (e.animationMode()) {
+                case ON -> sb.append(", animation on: ").append(how);
+                case OFF -> sb.append(", steady (animation off)");
+                default -> sb.append(", animation auto: ").append(how);
             }
         }
         return sb.toString();
     }
 
-    /** @param tab 1 = General, 2 = Light items, 3 = Handheld, 4 = Placed blocks, 5 = Flicker */
+    /**
+     * Restarts the beat (and first sets the song tempo, if {@code bpm} is not 0). The tempo is saved without
+     * rebuilding placed blocks: the pack reads it from the light table every frame.
+     */
+    private static int beat(FabricClientCommandSource src, int bpm) {
+        if (bpm > 0) {
+            LumenConfig.get().bpm = bpm;
+            LumenConfig.save();
+        }
+        io.github.kook1023.lumen.iris.BeatClock.restart();
+        src.sendFeedback(Component.literal(PREFIX + "beat restarted at " + LumenConfig.get().bpm + " BPM."));
+        return 1;
+    }
+
+    /** @param tab 1 = General, 2 = Light items, 3 = Animations, 4 = Handheld, 5 = Placed blocks */
     private static int openConfig(FabricClientCommandSource src, int tab) {
         Minecraft mc = src.getClient();
         // Queue it: the chat screen closes itself right after a command runs and would close ours too.

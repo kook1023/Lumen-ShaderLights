@@ -1,6 +1,7 @@
 package io.github.kook1023.lumen.iris;
 
 import io.github.kook1023.lumen.LumenShaderLights;
+import io.github.kook1023.lumen.config.Animation;
 import io.github.kook1023.lumen.config.FlickerGroups;
 import io.github.kook1023.lumen.config.LightMatcher;
 import io.github.kook1023.lumen.config.LightMatcher.Match;
@@ -52,7 +53,7 @@ public final class PlacedLights {
     private static volatile Object2IntMap<BlockState> lastAugmented;
     private static volatile int lastAdded;
     private static volatile int lastCoded;
-    private static volatile int lastFlickering;
+    private static volatile int lastAnimated;
     private static volatile List<String> lastPoses = List.of();
     private static volatile String failure;
 
@@ -117,7 +118,7 @@ public final class PlacedLights {
         LumenConfig cfg = LumenConfig.get();
         int added = 0;
         codedCount = 0;
-        flickerCount = 0;
+        animCount = 0;
         poses = new ArrayList<>();
         if (cfg.enabled && cfg.placedLights) {
             List<Ref> refs = knownRefs(pack);
@@ -130,7 +131,7 @@ public final class PlacedLights {
         }
         lastAdded = added;
         lastCoded = codedCount;
-        lastFlickering = flickerCount;
+        lastAnimated = animCount;
         lastPoses = List.copyOf(poses);
         LumenShaderLights.LOGGER.info("Placed lights: {} block states given a light id", added);
         return out;
@@ -157,7 +158,7 @@ public final class PlacedLights {
     }
 
     private static int codedCount;
-    private static int flickerCount;
+    private static int animCount;
     private static List<String> poses = new ArrayList<>();
 
     private static int addBlock(Block block, Object2IntMap<BlockState> pack, Object2IntMap<BlockState> out,
@@ -182,9 +183,9 @@ public final class PlacedLights {
         boolean noItem = stack.isEmpty();
         Match m = noItem ? LightMatcher.matchForBlock(blockId) : LightMatcher.matchFor(stack);
         LumenConfig.Entry entry = noItem ? LightMatcher.entryForBlock(blockId) : LightMatcher.entryFor(stack);
-        // Flicker needs a pack that reads the light table (the PhotonFork); it is sorted by the BLOCK's id, so lava,
+        // Animation needs a pack that reads the light table (the PhotonFork); it is sorted by the BLOCK's id, so lava,
         // fire and wall torches count too
-        FlickerGroups.Spec flicker = table && cfg.placedFlicker
+        Animation.Spec anim = table && cfg.placedFlicker
                 ? FlickerGroups.resolve(cfg, groupId, entry, m.pretendTo())
                 : null;
 
@@ -203,16 +204,16 @@ public final class PlacedLights {
                         ? (packKnows ? block : vanillaBlock(ResourceLocation.tryParse("minecraft:torch")))
                         : targetFor(m, refs);
                 if (target != null) {
-                    return poseAs(block, potted ? null : item, target, blockId, pack, out, m, table, flicker);
+                    return poseAs(block, potted ? null : item, target, blockId, pack, out, m, table, anim);
                 }
             }
         }
-        // 2) any other light that should flicker keeps the pack's own id, wrapped in a table row
-        return flicker == null ? 0 : flickerOwn(block, pack, out, flicker);
+        // 2) any other light that should animate keeps the pack's own id, wrapped in a table row
+        return anim == null ? 0 : animateOwn(block, pack, out, anim);
     }
 
     private static int poseAs(Block block, Item item, Block target, ResourceLocation blockId, Object2IntMap<BlockState> pack,
-                              Object2IntMap<BlockState> out, Match m, boolean table, FlickerGroups.Spec flicker) {
+                              Object2IntMap<BlockState> out, Match m, boolean table, Animation.Spec anim) {
         // A wall torch is placed by the same item as the standing one, but is its own block.
         boolean isWall = item instanceof BlockItem bi && bi.getBlock() != block;
         if (isWall) {
@@ -226,7 +227,7 @@ public final class PlacedLights {
             poses.add(blockId + " -> " + BuiltInRegistries.BLOCK.getKey(target));
         }
         // A block that never glows by itself (wool in your list) is a light in every state; one that does (a modded
-        // torch with lit=false) only flickers in the states where it glows
+        // torch with lit=false) only animates in the states where it glows
         boolean glowsSomewhere = false;
         for (BlockState state : block.getStateDefinition().getPossibleStates()) {
             glowsSomewhere |= state.getLightEmission() > 0;
@@ -244,14 +245,14 @@ public final class PlacedLights {
             if (id < 0) {
                 continue;
             }
-            FlickerGroups.Spec f = glows || !glowsSomewhere ? flicker : null;
+            Animation.Spec f = glows || !glowsSomewhere ? anim : null;
             if (table && (m.color() != null || f != null)) {
-                // The pack reads the light table: exact colour, intensity and flicker
+                // The pack reads the light table: exact colour, intensity and animation
                 int coded = LightTable.idFor(id, m.color(), m.level(), f);
                 if (coded >= 0) {
                     id = coded;
                     codedCount++;
-                    flickerCount += f != null ? 1 : 0;
+                    animCount += f != null ? 1 : 0;
                 }
             }
             out.put(state, id);
@@ -260,21 +261,21 @@ public final class PlacedLights {
         return added;
     }
 
-    /** A light that keeps the pack's own id (vanilla lava, a known modded lamp, ...) but flickers. */
-    private static int flickerOwn(Block block, Object2IntMap<BlockState> pack, Object2IntMap<BlockState> out,
-                                  FlickerGroups.Spec flicker) {
+    /** A light that keeps the pack's own id (vanilla lava, a known modded lamp, ...) but animates. */
+    private static int animateOwn(Block block, Object2IntMap<BlockState> pack, Object2IntMap<BlockState> out,
+                                  Animation.Spec anim) {
         int added = 0;
         for (BlockState state : block.getStateDefinition().getPossibleStates()) {
             int id = pack.getOrDefault(state, -1);
             if (state.getLightEmission() <= 0 || id < 0) {
                 continue; // dark in this state (unlit furnace), or the pack has no id for it
             }
-            int coded = LightTable.idFor(id, null, state.getLightEmission(), flicker);
+            int coded = LightTable.idFor(id, null, state.getLightEmission(), anim);
             if (coded >= 0) {
                 out.put(state, coded);
                 added++;
                 codedCount++;
-                flickerCount++;
+                animCount++;
             }
         }
         return added;
@@ -369,7 +370,7 @@ public final class PlacedLights {
             return "waiting for a shader pack";
         }
         return lastAdded + " block states changed"
-                + (lastCoded > 0 ? " (" + lastCoded + " through the light table, " + lastFlickering + " of them flicker, "
+                + (lastCoded > 0 ? " (" + lastCoded + " through the light table, " + lastAnimated + " of them animate, "
                         + LightTable.size() + " table rows)" : "");
     }
 

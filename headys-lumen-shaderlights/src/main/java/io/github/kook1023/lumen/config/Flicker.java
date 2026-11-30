@@ -1,24 +1,12 @@
 package io.github.kook1023.lumen.config;
 
-import java.util.function.DoubleSupplier;
-
 /**
- * Flame-like flicker for held lights: smooth random noise (two layers, like a candle that wavers and sometimes
- * dips), turned into a brightness factor between {@code 1 - strength} and 1 that stays near 1 most of the time.
+ * Flame-like flicker, the "Flicker" animation (see {@link Animation}): smooth random noise (two layers, like a candle
+ * that wavers and sometimes dips), turned into a brightness factor between {@code 1 - strength} and 1 that stays near 1
+ * most of the time.
  */
 public final class Flicker {
-    /** Seconds; replaceable in tests. */
-    static DoubleSupplier clock = () -> System.nanoTime() / 1.0e9;
-
     private Flicker() {
-    }
-
-    /** Brightness factor for this match right now (1 = no flicker). {@code seed} keeps both hands out of step. */
-    public static float factor(LightMatcher.Match m, int seed) {
-        if (m == null || !m.flickers()) {
-            return 1f;
-        }
-        return factorAt(clock.getAsDouble(), m.flickerSpeed(), m.flickerStrength(), seed);
     }
 
     /** @return between {@code 1 - strength} and 1 */

@@ -65,15 +65,29 @@ shader that material through another value, `currentRenderedItemId`, set each ti
       |         or 0 for intensity-0 items
       '-- end of render: RenderedItemBridge.afterRender() puts 0 back, like Iris does
 
-**Flicker.** Which lights flicker is decided by `FlickerGroups.resolve`: a row set to *On* uses its own speed and
-strength, *Off* never flickers (unless the Flicker tab says "all lights"), and *Follow group* (and every light not in
-your list) follows the Flicker tab: its group switches, Immersion mode, or all lights, with the default speed and
-strength. Groups are found from the id (vanilla ids are listed; modded ids by name, e.g. anything ending in `torch`).
-`LightMatcher` puts the result into the `Match` of every item, vanilla ones too. `IrisBridge` then multiplies the
-light level it writes by `Flicker.factor(...)` every frame (Iris re-reads the held values every frame). The factor is smooth random noise
-between `1 - strength` and 1, squared so the flame stays near full brightness and dips now and then; the off-hand
-uses a different seed so both hands are out of step. Packs only take whole light levels, so 14 at 35% moves between
-about 9 and 14. For colour-in-id packs (Rethinking Voxels) the same factor dims the colour instead.
+**Animations.** Two questions per light. *Whether* it animates is decided by `FlickerGroups.resolve`: a row whose
+Animation is *On* always does, *Off* never does (unless the Animations tab says "all lights"), and *Auto* (and every
+light not in your list) follows the Animations tab: Immersion mode, its group switch, or all lights. Groups are found
+from the id (vanilla ids are listed; modded ids by name, e.g. anything ending in `torch`). *How* it animates is
+`Animation.of(entry)`: the item's own settings from the Animations tab, turned into an `Animation.Spec`; lights not
+in your list flicker at the tab's default speed and strength. `LightMatcher` puts the result into the `Match` of
+every item, vanilla ones too.
+
+Every frame `IrisBridge` multiplies the light level it writes by `Animation.factor(...)` (Iris re-reads the held values
+every frame):
+- **Flicker**: smooth random noise between `1 - strength` and 1, squared so the flame stays near full brightness and
+  dips now and then (`Flicker.java`).
+- **Pulse, Heartbeat, Breathe, Wave**: one wave per cycle. It rises (ease in), holds at full, falls (ease out) and rests
+  at the dim end; Pulse, Heartbeat and Breathe are fixed shapes, Wave has a few shapes and a Custom one. Depth sets
+  how far it dims: `1 - depth * (1 - wave)`.
+- A cycle lasts some **beats of the song tempo** or some **seconds**. On the song tempo, the position in the cycle
+  comes from `BeatClock.songBeats()`: Iris' own shader timer (`frameTimeCounter`) times BPM / 60, minus the beat on
+  which you last pressed "Restart beat". The shader pack uses the same timer, so held and placed lights pulse
+  together. Iris resets that timer every hour; `BeatClock` notices and moves the cue with it.
+- Packs only take whole light levels, so 14 at 35% moves between about 9 and 14 in steps. Packs with the Lumen marker
+  (the PhotonFork) multiply your colour by the level, so there the level is rounded up and the colour dimmed by the
+  rest, which gives the exact in-between brightness. For colour-in-id packs (Rethinking Voxels) the factor dims the
+  colour instead. The off-hand uses a different seed, so lights in seconds (not synced) are out of step.
 
 **Placed blocks.** A placed block reaches the shader through yet another number: the id Iris writes into the chunk
 mesh from the pack's `block.properties` (the pack sees it as `mc_Entity`). A modded torch is not in that file, so
@@ -92,14 +106,17 @@ cannot apply to placed blocks: their brightness is the block's own light level.
 **The light table (PhotonFork).** A pack whose `shaders/lumen.properties` says `lumen.lightTable=1` reads the mod's
 light table (`PackScanner.packUnderstandsColorIds`, checked again whenever the pack file changes). `LightTable` is a
 384 x 128 texture registered as `headys_lumen:light_table` when the game starts; the pack binds it with
-`customTexture`. For such a pack, a placed light that needs your exact colour or a flicker gets the id
-`11024 + row`, and the row holds the block's own pack id, your colour (if any), its intensity and its flicker. The
-pack keeps treating the block as what it is (a torch, lava, a furnace) and only changes the light it gives:
-your colour at its torch brightness times intensity / 14, dimmed by smooth noise every frame when it flickers. A
+`customTexture`. For such a pack, a placed light that needs your exact colour or an animation gets the id
+`11024 + row`, and the row holds the block's own pack id, your colour (if any), its intensity and its animation
+(see `docs/FOR_SHADER_AUTHORS.md` for the layout). Two shared texels hold the song tempo and the "Restart beat" cue;
+`BeatClock.tick()` sends them again when they change, without touching the rows. The pack keeps treating the block as
+what it is (a torch, lava, a furnace) and only changes the light it gives: your colour at its torch brightness times
+intensity / 14, times the animation's factor every frame, with the same maths as in your hand. A
 block with an exact colour poses as itself if the pack knows it, else as a torch (the colour no longer has to come
-from the closest vanilla light). Lights that only flicker (vanilla lava, a known modded lamp) keep their own pack id
+from the closest vanilla light). Lights that only animate (vanilla lava, a known modded lamp) keep their own pack id
 inside the row. Rows are shared: every placed torch with the same settings uses one row. Changing only colours or
-flicker rewrites the texture and reloads nothing.
+animations rewrites the texture and reloads nothing; changing the tempo or restarting the beat only rewrites the two
+shared texels.
 
 Setting: "Also change how the item is drawn" (`matchRenderedItem`). Side effect: your item also *looks* like
 that vanilla light to the pack wherever it is drawn (in hand, dropped, in item frames).
@@ -189,15 +206,16 @@ text, on a background thread.
 
     src/main/java/io/github/kook1023/lumen/
     |-- LumenShaderLights.java           entry point; loads config, registers commands, reloads on world join
-    |-- command/LumenCommands.java       /lumen  (reload, addheld, removeheld, status, config [1-5])
+    |-- command/LumenCommands.java       /lumen  (guide, info, reload, addheld, removeheld, status, beat, config [1-5])
     |-- compat/ModMenuIntegration.java   the "Configure" button in Mod Menu
     |-- config/
     |   |-- LumenConfig.java             the JSON file. Fields = settings. Nested class Entry = one item row
     |   |-- LightMatcher.java            turns config into fast lookups; matchFor(stack) -> Match
     |   |-- Colors.java                  "#RRGGBB" <-> int, HSV <-> RGB
     |   |-- LightPalette.java            the list of vanilla "reference" light items and their colours
+    |   |-- Animation.java               the animations: Flicker, Pulse, Heartbeat, Breathe, Wave (shapes, maths)
     |   |-- Flicker.java                 the flame-like brightness factor for "Flicker"
-    |   |-- FlickerGroups.java           which lights flicker: groups, Immersion mode, Follow / On / Off
+    |   |-- FlickerGroups.java           which lights animate: groups, Immersion mode, Auto / On / Off
     |   '-- gui/
     |       |-- ClothConfigScreen.java   the in-game editor (tabs, rows, sliders)
     |       |-- ColorPreviewEntry.java   the live colour box
@@ -209,7 +227,8 @@ text, on a background thread.
     |   |-- PackScanner.java             checks whether the active pack mentions heldBlockLightColor
     |   |-- RenderedItemBridge.java      the second hook: changes how your items are drawn (currentRenderedItemId)
     |   |-- PlacedLights.java            placed blocks: adds your blocks to the pack's block id map
-    |   '-- LightTable.java              the light table texture for the PhotonFork (colour, intensity, flicker)
+    |   |-- LightTable.java              the light table texture for the PhotonFork (colour, intensity, animation)
+    |   '-- BeatClock.java               the song beat: Iris' shader timer, "Restart beat" (command and key)
     '-- mixin/
         |-- IrisHeldItemSupplierMixin.java         hooks Iris (new package name)
         |-- LegacyIrisHeldItemSupplierMixin.java   hooks Iris (old package name)
@@ -290,6 +309,13 @@ The item list is a `NestedListListEntry` (a list whose rows are `MultiElementLis
 "+" and "X" buttons for free. Our `Row` class keeps references to each widget so `toEntry()` can read them back when
 you press Save. `ColorPreviewEntry` is a custom widget: it overrides `render()` and asks for its colour every frame.
 The whole Cloth part is only loaded when Cloth is installed (`ConfigScreens` checks `isModLoaded`).
+
+The Animations tab edits the same entries as the Light items tab, so saving goes in two steps. First every widget
+saves: the Light items list builds fresh entries (`Row.toEntry`), copying each old entry's animation settings and
+remembering which old entry it came from (`SaveLink.origin`). Then the saving runnable (`applyAnimations`) writes
+each item's Animations-tab widgets (`AnimRow`) into the new entry made from the same old one, so renaming an item
+keeps its animation. Settings that do not apply to the chosen animation are hidden with Cloth's
+`setDisplayRequirement` (e.g. Rise, Hold, Fall only show for a Custom wave); they still keep their values.
 
 ---------------------------------------------------------------------------------------------------------------------
 

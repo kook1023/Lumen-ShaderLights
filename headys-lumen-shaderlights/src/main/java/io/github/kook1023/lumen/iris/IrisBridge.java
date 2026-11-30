@@ -5,7 +5,7 @@ import io.github.kook1023.lumen.config.Colors;
 import io.github.kook1023.lumen.config.LightPalette;
 import io.github.kook1023.lumen.config.LumenConfig;
 import io.github.kook1023.lumen.config.LumenConfig.IdColorMode;
-import io.github.kook1023.lumen.config.Flicker;
+import io.github.kook1023.lumen.config.Animation;
 import io.github.kook1023.lumen.config.LightMatcher;
 import io.github.kook1023.lumen.config.LightMatcher.Match;
 import it.unimi.dsi.fastutil.objects.Object2IntFunction;
@@ -83,6 +83,7 @@ public final class IrisBridge {
         if (!cfg.enabled) {
             return;
         }
+        BeatClock.pollKey(); // "Restart beat" lands on this very frame
         try {
             Handles h = handles;
             if (h == null) {
@@ -131,20 +132,28 @@ public final class IrisBridge {
                 level = off.level();
                 colorSource = off;
             }
-            // Flicker: dim the level a little, differently every frame (the shader reads it every frame).
-            // A vanilla light (torch in hand) has no colorSource; its match still carries the Flicker tab's choice.
-            Match flickerSource = colorSource;
+            // Animation: dim the level, differently every frame (the shader reads it every frame).
+            // A vanilla light (torch in hand) has no colorSource; its match still carries the Animations tab's choice.
+            Match animSource = colorSource;
             if (colorSource == LightMatcher.NONE) {
-                flickerSource = own.flickers() ? own : off.flickers() ? off : LightMatcher.NONE;
+                animSource = own.animated() ? own : off.animated() ? off : LightMatcher.NONE;
             }
-            float flicker = Flicker.factor(flickerSource, flickerSource == off ? 1 : 0);
-            if (flicker < 1f && level == 0 && colorSource == LightMatcher.NONE) {
+            float anim = animSource.animated()
+                    ? Animation.factor(animSource.anim(), BeatClock.seconds(), BeatClock.songBeats(), animSource == off ? 1 : 0)
+                    : 1f;
+            if (anim < 1f && level == 0 && colorSource == LightMatcher.NONE) {
                 // Iris gives some vanilla lights level 0 in the hand (a lava bucket is not a block); packs that go by
-                // the level need one to show a flicker
-                level = levelOfNonBlockLight(flickerSource == off ? player.getOffhandItem() : player.getItemInHand(ownHand));
+                // the level need one to show an animation
+                level = levelOfNonBlockLight(animSource == off ? player.getOffhandItem() : player.getItemInHand(ownHand));
             }
-            if (flicker < 1f && level > 0) {
-                level = Math.max(0, Math.min(15, Math.round(level * flicker)));
+            // The level is a whole number (0-15), so slow waves move in steps. Packs with the Lumen marker (the
+            // PhotonFork) multiply your colour by the level: there we round UP and dim the colour by the rest, which
+            // gives the exact in-between brightness.
+            boolean smooth = anim < 1f && cfg.sendLightColor && h.lightColor() != null && colorSource.color() != null
+                    && PackScanner.packUnderstandsColorIds();
+            float exact = level * anim;
+            if (anim < 1f && level > 0) {
+                level = Math.max(0, Math.min(15, smooth ? (int) Math.ceil(exact - 1e-4f) : Math.round(exact)));
             }
             if (level != light) {
                 h.lightValue().setInt(supplier, level);
@@ -152,17 +161,21 @@ public final class IrisBridge {
 
             // --- A. exact colour uniform (heldBlockLightColor) ---
             if (cfg.sendLightColor && h.lightColor() != null && colorSource.color() != null) {
-                h.lightColor().set(supplier, new Vector3f(colorSource.color()));
-            } else if (flicker < 1f && cfg.sendLightColor && h.lightColor() != null
+                Vector3f c = new Vector3f(colorSource.color());
+                if (smooth && level > 0) {
+                    c.mul(Math.min(1f, exact / level));
+                }
+                h.lightColor().set(supplier, c);
+            } else if (anim < 1f && cfg.sendLightColor && h.lightColor() != null
                     && PackScanner.packUnderstandsColorIds()) {
                 // A light without your colour (a vanilla torch) uses the pack's own colour table, which ignores the
                 // light level. Packs with the Lumen marker read a GREY colour as "dim by this much" instead.
-                h.lightColor().set(supplier, new Vector3f(flicker, flicker, flicker));
+                h.lightColor().set(supplier, new Vector3f(anim, anim, anim));
             }
 
             // --- B..E. item id (heldItemId) ---
             if (own.level() > 0) {
-                applyItemId(h, supplier, cfg, own, map, colorSource == own ? flicker : 1f);
+                applyItemId(h, supplier, cfg, own, map, colorSource == own ? anim : 1f);
             } else if (ownOff) {
                 // Hide the item from the pack too: packs that colour by id (Photon, Solas, Rethinking Voxels)
                 // would otherwise still light an item they know, whatever the light level says.
@@ -193,7 +206,7 @@ public final class IrisBridge {
     }
 
     private static void applyItemId(Handles h, Object supplier, LumenConfig cfg, Match own,
-                                    Object2IntFunction<Object> map, float flicker) throws ReflectiveOperationException {
+                                    Object2IntFunction<Object> map, float anim) throws ReflectiveOperationException {
         boolean canLookUp = map != null && h.keyCtor() != null;
         int unmapped = map != null ? map.defaultReturnValue() : -1;
         boolean packKnowsItem = h.intId().getInt(supplier) != unmapped;
@@ -214,8 +227,8 @@ public final class IrisBridge {
         if (chosen == unmapped && own.color() != null) {
             if (rgbIds) {
                 // B. colour-in-id packs: dim the colour for a lower intensity (these packs ignore the light level)
-                // (flicker dims it too: these packs ignore the light level)
-                chosen = RgbId.encode(own.color(), Math.min(1f, own.level() / 14f) * flicker);
+                // (the animation dims it too: these packs ignore the light level)
+                chosen = RgbId.encode(own.color(), Math.min(1f, own.level() / 14f) * anim);
             } else if (!exactViaUniform && cfg.pickNearestColorItem && canLookUp) {
                 // C. closest pack-known item
                 chosen = nearestMapped(info, own.color(), unmapped);
