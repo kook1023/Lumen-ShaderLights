@@ -119,21 +119,23 @@ light. Bind it with `customTexture.lumen_light_table = headys_lumen:light_table`
 | 4 | rise % | hold % | fall % (of one cycle; together at most 100) |
 | 5 | cycle length * 100, low byte | high byte (beats when synced, else seconds) | - |
 
-Two shared texels: `(381, 127)` holds the song tempo in BPM (R low, G high byte) and B = 1 when texels 3-5 exist
-(mod 1.6.0 and up); `(382, 127)` holds the beat on which "Restart beat" was pressed, as a 24-bit fraction of 8 beats
-(R low ... B high). The last texel `(383, 127)` is the signature "LUM" (76, 85, 77): without it, treat every table id
+Three shared texels: `(381, 127)` holds the song tempo in BPM (R low, G high byte) and B = 1 when texels 3-5 exist
+(mod 1.6.0 and up); `(382, 127)` holds `cueBeats`, a 24-bit fraction of 8 beats (R low ... B high); `(381, 63)` holds
+`timeOffset`, a 24-bit fraction of 3600 seconds. Iris' `frameTimeCounter` runs a little slow (it adds whole
+milliseconds per frame), so the mod keeps both matched to the real time every tick: the song's beat is
+`frameTimeCounter * bpm / 60 - cueBeats`, the real time `frameTimeCounter + timeOffset`. The last texel `(383, 127)` is the signature "LUM" (76, 85, 77): without it, treat every table id
 as a plain torch.
 
 Use the block's own id for everything except the light it gives (so a modded torch is still a torch), and animate
 the brightness yourself:
 - **Flicker** (kind 0): smooth noise over `frameTimeCounter`, seeded by the block's world position.
 - **Waves** (kind 1 and 2): `phase = fract((frameTimeCounter * bpm / 60 - cueBeats) / length)` when synced, else
-  `fract(frameTimeCounter / length + seed)`. The wave rises over the first `rise` of the cycle, stays at 1 for
+  `fract((frameTimeCounter + timeOffset) / length + seed)`. The wave rises over the first `rise` of the cycle, stays at 1 for
   `hold`, falls over `fall` and stays at 0 for the rest; `brightness = 1 - depth * (1 - wave)`. A heartbeat adds a
   second beat at 75 % strength, 0.22 of a cycle later. Curves: smooth `0.5 - 0.5 cos(pi x)`, linear `x`, punchy `x * x`.
 
-The mod animates held lights with exactly the same maths and the same clock (`frameTimeCounter`), so a held and a
-placed light on the song tempo pulse together. Without the marker the mod only uses ids from your own
+The mod animates held lights with exactly the same maths on the real time, so a held and a placed light on the song
+tempo pulse together. Without the marker the mod only uses ids from your own
 `block.properties`. The fork's `include/lighting/lpv/lumen_color_ids.glsl` (`lumen_animation`) reads it; its light
 volume was widened from `r8ui` to `r32ui` to hold the row.
 

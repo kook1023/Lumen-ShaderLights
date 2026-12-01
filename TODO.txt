@@ -10,9 +10,13 @@ Done (test build):
   rise / hold / fall / curve). "Depth" = how far it dims (0% = steady).
 - Song tempo (BPM) for every light on "Song tempo"; cycle = 1/4 to 8 beats. Lights on seconds or
   Flicker are not synced. /lumen beat [bpm] and a "Restart beat" key start the beat on cue.
-- One clock: Iris' frame timer, in the mod (held) and in the forks (placed).
+- One clock: the real frame time. Iris' frameTimeCounter runs slow (whole ms per frame: 120 BPM came
+  out near 115 in the first test build); the mod corrects the forks through the light table every tick.
 - Flicker tab merged into a new Animations tab (after Light items); Light items rows only have
-  Animation Auto / On / Off.
+  Animation Auto / On / Off. Auto = default flicker by group; On = own animation (only On items are
+  listed in the Animations tab).
+- Searchable Light items: each item is its own section, Cloth's Search box finds it by id (also in the
+  Animations tab). New items via "Add items", removing via "Remove from list".
 - Keys (unbound by default): Restart beat, and one per config tab.
 - Held: smooth in the PhotonFork (colour x level), whole light levels elsewhere.
 - Placed: PhotonFork and KappaPT personal build, through 3 extra light-table texels per row.
@@ -64,8 +68,6 @@ Side projects (no fixed update yet)
 - Entity update: glowing mobs, starting with the glow squid (intensity 15, #59FFE6).
   Shader packs only take light from blocks, so this works in the forks only: they would add a light
   where the mob is, every frame. Rabbit hole; maybe its own update.
-- Searchable Light items list: a search box on the Light items tab that filters the rows by id, so you
-  don't have to scroll through a long list every time.
 - Lit-only lights: entries that only glow while the block is lit, e.g. "lit_furnace" (a furnace while it
   burns). Such an entry gives no light in your hand and none while the block is off. Same for every block
   with an on/off state: smoker, blast furnace, campfires, candles, redstone lamp, redstone torch,

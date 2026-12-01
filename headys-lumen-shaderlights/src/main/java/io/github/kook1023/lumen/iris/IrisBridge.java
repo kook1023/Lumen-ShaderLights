@@ -139,7 +139,7 @@ public final class IrisBridge {
                 animSource = own.animated() ? own : off.animated() ? off : LightMatcher.NONE;
             }
             float anim = animSource.animated()
-                    ? Animation.factor(animSource.anim(), BeatClock.seconds(), BeatClock.songBeats(), animSource == off ? 1 : 0)
+                    ? Animation.factor(animSource.anim(), BeatClock.frameSeconds(), BeatClock.songBeats(), animSource == off ? 1 : 0)
                     : 1f;
             if (anim < 1f && level == 0 && colorSource == LightMatcher.NONE) {
                 // Iris gives some vanilla lights level 0 in the hand (a lava bucket is not a block); packs that go by

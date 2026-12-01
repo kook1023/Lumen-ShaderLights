@@ -14,19 +14,21 @@ intensity and animation, held and placed. Download it from the [`shaderpack`](sh
   `lantern`, and `copper_torch` / `copper_lantern` (green). Any other id ending in `torch` acts as a normal torch.
   Built in as well: a **glow ink sac** glows teal (#59FFE6, intensity 8) in your hand.
 - **Your Light items list**: per item an **intensity** (1-15), a **colour** (hue + saturation sliders with a live
-  preview box), an optional **"Pretend to be"** item, and **Animation**: *Auto* (default: its group decides), *On*
-  or *Off*.
+  preview box), an optional **"Pretend to be"** item, and **Animation**: *Auto* (default: flickers like a flame
+  when its group does), *On* (your own animation) or *Off*. Each item has its own section; the **Search** box at the
+  top of the tab finds items by id.
 - **Animations**, held and placed: **Flicker** (a random flame), **Pulse** (a quick flash that fades), **Heartbeat**
   (two thumps, then a pause), **Breathe** (a slow ease in and out) and **Wave** (sine, triangle, saw up, saw down,
   square, or your own rise / hold / fall / curve). **Depth** sets how far a wave dims (0% = steady, 100% = fully dark).
-  Set each item's animation in the **Animations** tab.
+  Items with Animation *On* get their own section in the **Animations** tab.
 - **Song tempo (BPM)**: a cycle can last ¼ to 8 beats of one shared song tempo, so every synced light, held or
   placed, pulses in step. Start the beat on cue with `/lumen beat` (or `/lumen beat 128` to set the tempo too), or
   with the **Restart beat** key (unbound by default: Options > Controls > Key Binds > Heady's Lumen). A cycle in
   **seconds** instead runs on its own, light by light.
 - **Which lights animate on Auto**: **Immersion mode** (default: a hand-picked set of lights that would really
   flicker), the **group** switches (torches, lanterns, fire, nether, froglights and cave lights on; redstone and sea
-  lights off) or **all lights**. Lights not in your list flicker with a default speed and strength.
+  lights off) or **all lights**. Items on *Auto* and lights not in your list flicker with a default speed and
+  strength.
 - **Vanilla items can be overridden**: add e.g. `minecraft:torch` with a pink colour and your settings win over the
   shader pack's own torch colour.
 - Intensity in your list is used exactly (it can also dim); auto-detected torches only ever get brighter.
@@ -104,9 +106,10 @@ key per config tab (**Open settings: General / Light items / Animations / Handhe
 
 ## Config
 **In game:** Mod Menu -> Heady's Lumen: ShaderLights -> Configure, or `/lumen config`. Tabs: **General** (on/off,
-auto-detect, the fallbacks used for both held and placed lights), **Light items** (your list: press **+** to add a row
-and **X** to remove one), **Animations** (song tempo, which lights animate, and how each item animates), **Handheld**
-(how the light in your hand reaches the pack) and **Placed blocks**. Saving applies immediately.
+auto-detect, the fallbacks used for both held and placed lights), **Light items** (your list: one section per item,
+**+** under "Add items" to add one, "Remove from list" to drop one; type in **Search** to find an item), **Animations**
+(song tempo, which lights animate, and how each item set to *On* animates), **Handheld** (how the light in your hand
+reaches the pack) and **Placed blocks**. Saving applies immediately.
 
 **By file:** `config/headys_lumen.json`, then `/lumen reload` (or rejoin the world).
 
@@ -149,7 +152,8 @@ and **X** to remove one), **Animations** (song tempo, which lights animate, and 
 - `color`: `#RRGGBB`, or `""` to let the pack decide. `useColor`: `false` lets the pack decide but keeps the colour
   stored (what the "Use custom colour" switch does), so switching it back on restores it.
 - `pretendToBe`: any item id, or `""` for automatic.
-- `animation`: `"auto"` (default: the Animations tab decides, by group), `"on"` or `"off"`. Files from before 1.6.0
+- `animation`: `"auto"` (default: flickers with the default speed and strength when the Animations tab says so, by
+  group), `"on"` (always, with its own animation below) or `"off"`. Files from before 1.6.0
   with `"flicker": "follow" / "on" / "off"` (or `true` / `false`) still load.
 - How it animates (the Animations tab): `animationType` `"flicker"` (with `flickerSpeed` 1-20 and `flickerStrength`
   5-100, how far it dims as % of the intensity), `"pulse"`, `"heartbeat"`, `"breathe"` or `"wave"` (with `waveShape`
@@ -169,7 +173,7 @@ and **X** to remove one), **Animations** (song tempo, which lights animate, and 
   No extra cost: the pack animates them.
 - `bpm`: the song tempo, 40-240.
 - `flickerPreset`: which lights animate on `"auto"`: `IMMERSION` (default), `GROUPS` (the `flicker...` switches
-  decide) or `ALL` (every light, even items set to off). Lights not in your list flicker with `defaultFlickerSpeed` /
+  decide) or `ALL` (every light, even items set to off). Items on auto and lights not in your list flicker with `defaultFlickerSpeed` /
   `defaultFlickerStrength`. (These names still say "flicker" so older files keep working.)
 
 ## Heady's Lumen: ShaderPack_PhotonFork

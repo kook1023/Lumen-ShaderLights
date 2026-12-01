@@ -130,8 +130,8 @@ public final class FlickerGroups {
      * How (and whether) a light animates.
      *
      * Whether: its Animation switch in your list (On / Off), or on Auto the mode and groups of the Animations tab.
-     * How: its own settings in the Animations tab, or (not in your list) a flicker at the tab's default speed and
-     * strength.
+     * How: On = its own settings in the Animations tab; Auto (and lights not in your list) = a flicker at the tab's
+     * default speed and strength.
      *
      * @param id     the held item's or placed block's id
      * @param entry  its row in your Light items list, or null
@@ -141,14 +141,14 @@ public final class FlickerGroups {
     public static Animation.Spec resolve(LumenConfig cfg, ResourceLocation id, LumenConfig.Entry entry,
                                          ResourceLocation alsoAs) {
         AnimationMode mode = entry == null ? AnimationMode.AUTO : entry.animationMode();
-        Animation.Spec own = entry != null
+        Animation.Spec own = mode == AnimationMode.ON
                 ? Animation.of(entry)
                 : Animation.Spec.flicker(clamp(cfg.defaultFlickerSpeed, 1, 20), clamp(cfg.defaultFlickerStrength, 5, 100) / 100f);
         if (!own.moves()) {
             return null; // depth 0: a steady light
         }
         if (mode == AnimationMode.ON || cfg.flickerPreset == FlickerPreset.ALL) {
-            return own; // "Animate all lights" also overrides rows set to Off
+            return own; // "All lights" also overrides rows set to Off (they flicker with the defaults)
         }
         if (mode == AnimationMode.OFF) {
             return null;

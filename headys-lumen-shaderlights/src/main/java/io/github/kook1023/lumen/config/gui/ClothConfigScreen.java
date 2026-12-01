@@ -45,11 +45,17 @@ public final class ClothConfigScreen {
         ColorPreviewEntry preview;
         AbstractConfigListEntry<String> pretend;
         AbstractConfigListEntry<LumenConfig.AnimationMode> animation;
+        /** Items already in your list: "Remove on save" (null for new rows, they have the X button). */
+        AbstractConfigListEntry<Boolean> remove;
         int originalHue;
         int originalSaturation;
 
         Row(LumenConfig.Entry data) {
             this.data = data;
+        }
+
+        List<AbstractConfigListEntry<?>> widgets() {
+            return List.of(id, level, useColor, hue, saturation, preview, animation, pretend);
         }
 
         /** The colour as stored (full brightness), from the current slider positions. */
@@ -137,13 +143,35 @@ public final class ClothConfigScreen {
 
     /** Links the Light items tab and the Animations tab, which edit the same entries, while saving. */
     private static final class SaveLink {
+        /** your items, one section each (in list order) */
+        final List<Row> existing = new ArrayList<>();
+        /** rows added with "+" (filled in when the "Add items" list saves) */
+        final List<Row> added = new ArrayList<>();
         /** new entry (from the Light items tab) -> the entry it was made from */
         final Map<LumenConfig.Entry, LumenConfig.Entry> origin = new IdentityHashMap<>();
         /** original entry -> its widgets in the Animations tab */
         final Map<LumenConfig.Entry, AnimRow> animations = new IdentityHashMap<>();
     }
 
-    /** Runs after every widget saved: writes the Animations tab into the entries the Light items tab produced. */
+    /**
+     * Runs after every widget saved: builds your list from the Light items tab (new rows first, as before 1.6.0 the
+     * "+" put them on top; items marked "Remove" left out), then writes the Animations tab into those entries.
+     */
+    private static void applyItems(SaveLink link) {
+        List<LumenConfig.Entry> out = new ArrayList<>();
+        for (Row row : link.added) {
+            out.add(row.toEntry(link.origin));
+        }
+        for (Row row : link.existing) {
+            if (row.remove == null || !row.remove.getValue()) {
+                out.add(row.toEntry(link.origin));
+            }
+        }
+        LumenConfig.get().items = out;
+        applyAnimations(link);
+    }
+
+    /** Writes the Animations tab into the entries the Light items tab produced. */
     private static void applyAnimations(SaveLink link) {
         for (LumenConfig.Entry e : LumenConfig.get().items) {
             LumenConfig.Entry from = link.origin.get(e);
@@ -166,7 +194,7 @@ public final class ClothConfigScreen {
                 .setParentScreen(parent)
                 .setTitle(Component.translatable(KEY + "title"))
                 .setSavingRunnable(() -> {
-                    applyAnimations(link);
+                    applyItems(link);
                     LumenConfig.applyAndSave();
                 });
         ConfigEntryBuilder eb = builder.entryBuilder();
@@ -208,49 +236,45 @@ public final class ClothConfigScreen {
         ConfigCategory items = builder.getOrCreateCategory(Component.translatable(KEY + "category.items"));
         items.addEntry(eb.startTextDescription(Component.translatable(KEY + "items.help")).build());
 
-        List<Row> rows = new ArrayList<>();
-        for (LumenConfig.Entry entry : current.items) {
-            rows.add(new Row(entry));
-        }
-
-        // Builds the editor widgets for one row. elem == null means the "+" button was pressed (a brand-new row).
+        // Brand-new rows: a list with a "+" button (and X to drop a new row again). elem == null: "+" was pressed.
         BiFunction<Row, NestedListListEntry<Row, MultiElementListEntry<Row>>, MultiElementListEntry<Row>> newCell =
                 (elem, list) -> {
                     Row row = elem != null ? elem : new Row(new LumenConfig.Entry());
                     buildWidgets(eb, row);
-                    List<AbstractConfigListEntry<?>> inner = new ArrayList<>();
-                    inner.add(row.id);
-                    inner.add(row.level);
-                    inner.add(row.useColor);
-                    inner.add(row.hue);
-                    inner.add(row.saturation);
-                    inner.add(row.preview);
-                    inner.add(row.animation);
-                    inner.add(row.pretend);
-                    Component title = row.data.id.isBlank()
-                            ? Component.translatable(KEY + "item.new")
-                            : Component.literal(row.data.id);
-                    return new MultiElementListEntry<>(title, row, inner, elem == null);
+                    return new MultiElementListEntry<>(Component.translatable(KEY + "item.new"), row,
+                            new ArrayList<>(row.widgets()), true);
                 };
-
-        NestedListListEntry<Row, MultiElementListEntry<Row>> itemList = new NestedListListEntry<>(
-                Component.translatable(KEY + "items"),
-                rows,
+        items.addEntry(new NestedListListEntry<>(
+                Component.translatable(KEY + "items.add"),
+                new ArrayList<>(),
                 true,
-                () -> Optional.of(new Component[] {Component.translatable(KEY + "items.tooltip")}),
+                () -> Optional.of(new Component[] {Component.translatable(KEY + "items.add.tooltip")}),
                 saved -> {
-                    List<LumenConfig.Entry> out = new ArrayList<>();
-                    for (Row row : saved) {
-                        out.add(row.toEntry(link.origin));
-                    }
-                    LumenConfig.get().items = out;
+                    link.added.clear();
+                    link.added.addAll(saved);
                 },
                 () -> new ArrayList<>(),
                 eb.getResetButtonKey(),
-                true,   // show the X (remove) button on every row
+                true,   // X on every new row
                 true,   // new rows appear at the top, right under the "+" button
-                newCell);
-        items.addEntry(itemList);
+                newCell));
+
+        // Your items: one collapsible section each, so the Search box at the top of the tab finds them by id
+        for (LumenConfig.Entry entry : current.items) {
+            Row row = new Row(entry);
+            buildWidgets(eb, row);
+            row.remove = eb.startBooleanToggle(Component.translatable(KEY + "item.remove"), false)
+                    .setDefaultValue(false)
+                    .setTooltip(Component.translatable(KEY + "item.remove.tooltip"))
+                    .setYesNoTextSupplier(v -> Component.translatable(KEY + (v ? "item.remove.yes" : "item.remove.no")))
+                    .setSaveConsumer(v -> { })
+                    .build();
+            List<AbstractConfigListEntry> inner = new ArrayList<>(row.widgets());
+            inner.add(row.remove);
+            link.existing.add(row);
+            items.addEntry(section(eb, Component.literal(entry.id.isBlank() ? "?" : entry.id), entry.id, inner,
+                    Component.translatable(KEY + "item.section.tooltip")));
+        }
 
         // ---------------------------------------------------------------- Animations tab
         ConfigCategory anim = builder.getOrCreateCategory(Component.translatable(KEY + "category.animations"));
@@ -297,9 +321,11 @@ public final class ClothConfigScreen {
                 .build());
 
         // One collapsible section per item of your list (as it was when this screen opened)
-        anim.addEntry(eb.startTextDescription(Component.translatable(current.items.isEmpty()
+        List<LumenConfig.Entry> animated = current.items.stream()
+                .filter(e -> e.animationMode() == LumenConfig.AnimationMode.ON).toList();
+        anim.addEntry(eb.startTextDescription(Component.translatable(animated.isEmpty()
                 ? KEY + "anim.items.empty" : KEY + "anim.items.help")).build());
-        for (LumenConfig.Entry entry : current.items) {
+        for (LumenConfig.Entry entry : animated) {
             AnimRow row = new AnimRow(entry);
             link.animations.put(entry, row);
             anim.addEntry(buildAnimation(eb, row));
@@ -458,10 +484,45 @@ public final class ClothConfigScreen {
         List<AbstractConfigListEntry> inner = new ArrayList<>(List.of(row.type, row.speed, row.strength, row.tempo,
                 row.beats, row.tenths, row.shape, row.rise, row.hold, row.fall, row.curve, row.depth));
         Component title = Component.translatable(KEY + "anim.item.title", d.id,
-                Component.translatable(KEY + "item.animation." + d.animationMode().name().toLowerCase(Locale.ROOT)));
-        return eb.startSubCategory(title, inner)
-                .setTooltip(Component.translatable(KEY + "anim.item.tooltip", d.id))
-                .build();
+                Component.translatable(KEY + "anim.type." + row.type.getValue().name().toLowerCase(Locale.ROOT)));
+        return section(eb, title, d.id, inner, Component.translatable(KEY + "anim.item.tooltip", d.id));
+    }
+
+    /**
+     * A collapsible section for one item. Cloth's Search box filters sections by their title AND their contents, so
+     * every widget inside also gets the item's id as search words; then searching "torch" shows the whole section.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static AbstractConfigListEntry section(ConfigEntryBuilder eb, Component title, String itemId,
+                                                   List<AbstractConfigListEntry> inner, Component tooltip) {
+        List<String> words = searchWords(itemId);
+        for (AbstractConfigListEntry e : inner) {
+            e.appendSearchTags(words);
+        }
+        AbstractConfigListEntry section = eb.startSubCategory(title, inner).setTooltip(tooltip).build();
+        section.appendSearchTags(words);
+        return section;
+    }
+
+    /** "examplemod:blue_torch" -> examplemod:blue_torch, examplemod, blue_torch, blue, torch */
+    static List<String> searchWords(String itemId) {
+        List<String> words = new ArrayList<>();
+        String id = itemId == null ? "" : itemId.trim();
+        if (id.isEmpty()) {
+            return words;
+        }
+        words.add(id);
+        for (String part : id.split("[:/]")) {
+            if (!part.isEmpty() && !words.contains(part)) {
+                words.add(part);
+            }
+            for (String piece : part.split("_")) {
+                if (!piece.isEmpty() && !words.contains(piece)) {
+                    words.add(piece);
+                }
+            }
+        }
+        return words;
     }
 
     private static AbstractConfigListEntry<Integer> percent(ConfigEntryBuilder eb, String key, int value, int def,

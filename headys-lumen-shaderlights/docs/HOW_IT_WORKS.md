@@ -68,9 +68,9 @@ shader that material through another value, `currentRenderedItemId`, set each ti
 **Animations.** Two questions per light. *Whether* it animates is decided by `FlickerGroups.resolve`: a row whose
 Animation is *On* always does, *Off* never does (unless the Animations tab says "all lights"), and *Auto* (and every
 light not in your list) follows the Animations tab: Immersion mode, its group switch, or all lights. Groups are found
-from the id (vanilla ids are listed; modded ids by name, e.g. anything ending in `torch`). *How* it animates is
-`Animation.of(entry)`: the item's own settings from the Animations tab, turned into an `Animation.Spec`; lights not
-in your list flicker at the tab's default speed and strength. `LightMatcher` puts the result into the `Match` of
+from the id (vanilla ids are listed; modded ids by name, e.g. anything ending in `torch`). *How* it animates: a row
+set to *On* uses `Animation.of(entry)`, its own settings from the Animations tab turned into an `Animation.Spec`;
+rows on *Auto* and lights not in your list flicker at the tab's default speed and strength. `LightMatcher` puts the result into the `Match` of
 every item, vanilla ones too.
 
 Every frame `IrisBridge` multiplies the light level it writes by `Animation.factor(...)` (Iris re-reads the held values
@@ -81,9 +81,15 @@ every frame):
   at the dim end; Pulse, Heartbeat and Breathe are fixed shapes, Wave has a few shapes and a Custom one. Depth sets
   how far it dims: `1 - depth * (1 - wave)`.
 - A cycle lasts some **beats of the song tempo** or some **seconds**. On the song tempo, the position in the cycle
-  comes from `BeatClock.songBeats()`: Iris' own shader timer (`frameTimeCounter`) times BPM / 60, minus the beat on
-  which you last pressed "Restart beat". The shader pack uses the same timer, so held and placed lights pulse
-  together. Iris resets that timer every hour; `BeatClock` notices and moves the cue with it.
+  comes from `BeatClock.songBeats()`: the real time since you last pressed "Restart beat", times BPM / 60. The
+  real time is the frame start Iris records (`lastStartTime`, nanoseconds), so a frame's lights all use one moment.
+- The shader pack only gets Iris' `frameTimeCounter`, and that runs **slow**: Iris adds each frame's time in whole
+  milliseconds (a 16.7 ms frame counts as 16), about 4% slow at 60 fps and 13% at 144, so 120 BPM drifted to ~115
+  (the first 1.6.0 test build). Every tick `BeatClock.correct()` takes a matching pair (real time, frameTimeCounter)
+  from the same frame and works out two shared light-table texels: a cue so that `frameTimeCounter * bpm / 60 - cue`
+  is the real beat, and an offset so that `frameTimeCounter + offset` is the real time. They are sent when they moved
+  more than half a millisecond, so placed lights stay within a few ms of the held ones. This also covers Iris
+  resetting `frameTimeCounter` every hour (one tick of wrong light, once an hour).
 - Packs only take whole light levels, so 14 at 35% moves between about 9 and 14 in steps. Packs with the Lumen marker
   (the PhotonFork) multiply your colour by the level, so there the level is rounded up and the colour dimmed by the
   rest, which gives the exact in-between brightness. For colour-in-id packs (Rethinking Voxels) the factor dims the
@@ -306,16 +312,21 @@ settings it already had and logs a warning; it does not overwrite your file.
 
 ### 6.6 Cloth Config GUI
 `ClothConfigScreen` builds the screen with Cloth's builder API: tabs are `ConfigCategory`, each row is an entry.
-The item list is a `NestedListListEntry` (a list whose rows are `MultiElementListEntry` groups). Cloth gives it the
-"+" and "X" buttons for free. Our `Row` class keeps references to each widget so `toEntry()` can read them back when
+Your items are sections (`startSubCategory`, see below); the "Add items" list is a `NestedListListEntry` (a list
+whose rows are `MultiElementListEntry` groups), which Cloth gives "+" and "X" buttons for free. Our `Row` class keeps references to each widget so `toEntry()` can read them back when
 you press Save. `ColorPreviewEntry` is a custom widget: it overrides `render()` and asks for its colour every frame.
 The whole Cloth part is only loaded when Cloth is installed (`ConfigScreens` checks `isModLoaded`).
 
-The Animations tab edits the same entries as the Light items tab, so saving goes in two steps. First every widget
-saves: the Light items list builds fresh entries (`Row.toEntry`), copying each old entry's animation settings and
-remembering which old entry it came from (`SaveLink.origin`). Then the saving runnable (`applyAnimations`) writes
-each item's Animations-tab widgets (`AnimRow`) into the new entry made from the same old one, so renaming an item
-keeps its animation. Settings that do not apply to the chosen animation are hidden with Cloth's
+The Light items tab shows each item as its own collapsible section (`startSubCategory`), because Cloth's Search box
+filters whole entries: a single list would always show every row. Search also filters the widgets inside a section,
+so every widget gets the item's id as extra search words (`section()`, `appendSearchTags`). New items are added
+in a small "Add items" list with a + button. The Animations tab only lists items whose Animation is On.
+
+Both tabs edit the same entries, so saving goes in two steps. First every widget saves (the "Add items" list hands
+over its new rows). Then the saving runnable (`applyItems`) builds your list: new rows first, then each section
+unless "Remove from list" is set (`Row.toEntry`, which copies the old entry's animation settings and remembers which
+old entry it came from, `SaveLink.origin`). Finally `applyAnimations` writes each item's Animations-tab widgets
+(`AnimRow`) into the new entry made from the same old one, so renaming an item keeps its animation. Settings that do not apply to the chosen animation are hidden with Cloth's
 `setDisplayRequirement` (e.g. Rise, Hold, Fall only show for a Custom wave); they still keep their values.
 
 ---------------------------------------------------------------------------------------------------------------------

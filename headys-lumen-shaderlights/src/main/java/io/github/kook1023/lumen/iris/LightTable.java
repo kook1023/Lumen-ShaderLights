@@ -30,11 +30,13 @@ import java.util.Map;
  *   texel 4: R,G,B = rise, hold, fall (percent of one cycle, together at most 100)
  *   texel 5: R,G = cycle length * 100 (beats when synced, else seconds; low, high byte)
  *   texel (381, 127): R,G = song tempo in BPM (low, high byte)   B = 1 (the animation texels above are there)
- *   texel (382, 127): R,G,B = the beat "Restart beat" was pressed on, as a 24-bit fraction of 8 beats
+ *   texel (382, 127): R,G,B = cueBeats, a 24-bit fraction of 8 beats (see below)
+ *   texel (381, 63):  R,G,B = timeOffset, a 24-bit fraction of 3600 seconds (see below; 0 before 1.6.0)
  *   last texel (383, 127): the signature "LUM" (76, 85, 77), so a pack can tell the table is really there
  * </pre>
- * A synced light's position in its cycle is {@code fract((frameTimeCounter * bpm / 60 - cueBeats) / length)}: the
- * same in the shader and in the mod (held lights), so they all pulse together. The pack's own block id lets the pack
+ * A synced light's position in its cycle is {@code fract((frameTimeCounter * bpm / 60 - cueBeats) / length)}, a light
+ * in seconds uses {@code frameTimeCounter + timeOffset}. Both texels are kept up to date by {@link BeatClock}, so they
+ * follow the real time (Iris' frameTimeCounter alone runs slow) and match the held lights: they all pulse together. The pack's own block id lets the pack
  * keep treating the block as what it is (a torch, lava, a furnace) for everything except the light it gives.
  * Packs from before 1.6.0 only read texels 0-2: they see other animations as steady lights.
  */
@@ -109,7 +111,7 @@ public final class LightTable {
         return BASE + index;
     }
 
-    /** The song tempo or "Restart beat" changed: send the two shared texels again (no chunk rebuild needed). */
+    /** The song tempo, "Restart beat" or the clock correction changed: send the shared texels again (no chunk rebuild). */
     public static synchronized void markGlobalsDirty() {
         globalsDirty = true;
     }
@@ -144,12 +146,14 @@ public final class LightTable {
                 rgba(length & 255, (length >> 8) & 255, 0)};
     }
 
-    /** The two shared texels: song tempo, and the beat "Restart beat" was pressed on. */
-    public static int[] globals(int bpm, double cueBeats) {
-        int cue = (int) Math.max(0, Math.min(0xFFFFFF, Math.round(cueBeats / 8.0 * 16777216.0) & 0xFFFFFF));
+    /** The three shared texels: song tempo; cueBeats (0-8) and timeOffset (0-3600 s), see {@link BeatClock}. */
+    public static int[] globals(int bpm, double cueBeats, double timeOffset) {
+        int cue = (int) (Math.round(cueBeats / 8.0 * 16777216.0) & 0xFFFFFF);
+        int off = (int) (Math.round(timeOffset / 3600.0 * 16777216.0) & 0xFFFFFF);
         return new int[] {
                 rgba(bpm & 255, (bpm >> 8) & 255, 1),
-                rgba(cue & 255, (cue >> 8) & 255, (cue >> 16) & 255)};
+                rgba(cue & 255, (cue >> 8) & 255, (cue >> 16) & 255),
+                rgba(off & 255, (off >> 8) & 255, (off >> 16) & 255)};
     }
 
     private static int rgba(int r, int g, int b) {
@@ -186,10 +190,10 @@ public final class LightTable {
             }
             image.setPixelRGBA(WIDTH - 1, HEIGHT - 1, abgr(SIGNATURE));
         }
-        int bpm = LumenConfig.get().bpm;
-        int[] g = globals(bpm, BeatClock.cueBeats(bpm));
+        int[] g = globals(LumenConfig.get().bpm, BeatClock.cueTexel(), BeatClock.offsetTexel());
         image.setPixelRGBA(WIDTH - 3, HEIGHT - 1, abgr(g[0]));
         image.setPixelRGBA(WIDTH - 2, HEIGHT - 1, abgr(g[1]));
+        image.setPixelRGBA(WIDTH - 3, EXT_OFFSET - 1, abgr(g[2])); // row 8191's own spot, never used by a row
         texture.upload();
         dirty = false;
         globalsDirty = false;
