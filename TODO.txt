@@ -68,9 +68,16 @@ Side projects (no fixed update yet)
 - Entity update: glowing mobs, starting with the glow squid (intensity 15, #59FFE6).
   Shader packs only take light from blocks, so this works in the forks only: they would add a light
   where the mob is, every frame. Rabbit hole; maybe its own update.
-- Lit-only lights: entries that only glow while the block is lit, e.g. "lit_furnace" (a furnace while it
-  burns). Such an entry gives no light in your hand and none while the block is off. Same for every block
-  with an on/off state: smoker, blast furnace, campfires, candles, redstone lamp, redstone torch,
-  redstone ore, and modded blocks with a "lit" state.
-  Note: placed blocks already know their lit state (Minecraft's "lit=true/false"), so only lit states get
-  the light; in the hand an item has no state, so "lit_..." entries simply skip the hand.
+- On/off lights (lit-only): blocks that switch on and off should only give light while they are on.
+  Wanted for redstone lamps, and for modded lamps (also the NON-redstone ones you click on/off), plus
+  furnace, smoker, blast furnace, campfires, candles, redstone torch, redstone ore.
+  Idea (Light items): a selector above "Remove from list":
+    "On/off variant": Auto (the block has an on/off state -> light only when on) / Only when on / Always
+  Notes:
+  - In 1.20.1 "on" is NOT a separate id ("lit_furnace" / "on_..." is how pre-1.13 worked). It is a
+    block state: minecraft:redstone_lamp[lit=true]. Modded blocks use different names: "lit", "powered",
+    "active", "enabled", "on", ... (find them per block). Some mods do use two blocks (a separate
+    "..._on" block); Auto should catch both.
+  - Placed blocks know their state, so only the "on" states get the light (the mod already works per
+    block state). In the hand an item has no state: it should give no light (or follow the setting).
+  - Test with the modded lights from the club / cyberpunk builds.
