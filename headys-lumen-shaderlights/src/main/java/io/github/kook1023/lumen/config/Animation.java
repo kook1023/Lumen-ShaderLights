@@ -59,9 +59,9 @@ public final class Animation {
     /** How the rise and fall bend. */
     public enum Curve { SMOOTH, LINEAR, PUNCHY }
 
-    /** Heartbeat: the second, softer beat starts this far into the cycle, at this strength. */
-    public static final float HEARTBEAT_GAP = 0.22f;
-    public static final float HEARTBEAT_SECOND = 0.75f;
+    /** Heartbeat defaults: the second, softer beat starts 22% into the cycle, at 75% strength. */
+    public static final int HEARTBEAT_GAP = 22;
+    public static final int HEARTBEAT_SECOND = 75;
 
     /**
      * A resolved animation, ready to run.
@@ -75,12 +75,21 @@ public final class Animation {
      * @param hold     percent of the cycle
      * @param fall     percent of the cycle
      * @param depth    how far the wave dims, 0-100 percent of the intensity
+     * @param beatAt   heartbeat only: where the second beat starts, percent of the cycle
+     * @param beatStrength heartbeat only: how strong the second beat is, percent of the first
      */
     public record Spec(int kind, float speed, float strength, boolean synced, float length,
-                       int rise, int hold, int fall, Curve curve, int depth) {
+                       int rise, int hold, int fall, Curve curve, int depth, int beatAt, int beatStrength) {
 
         public static Spec flicker(float speed, float strength) {
-            return new Spec(0, speed, strength, false, 1f, 0, 0, 0, Curve.SMOOTH, 0);
+            return new Spec(0, speed, strength, false, 1f, 0, 0, 0, Curve.SMOOTH, 0, 0, 0);
+        }
+
+        /** A heartbeat: a wave plus a second beat {@code beatAt}% later at {@code beatStrength}%. */
+        public static Spec heartbeat(boolean synced, float length, int depth, int beatAt, int beatStrength) {
+            Spec w = wave(false, synced, length, 6, 0, 18, Curve.PUNCHY, depth);
+            return new Spec(2, 0f, 0f, w.synced(), w.length(), w.rise(), w.hold(), w.fall(), w.curve(), w.depth(),
+                    clamp(beatAt, 8, 50), clamp(beatStrength, 20, 100));
         }
 
         /** A wave; rise + hold + fall are squeezed to fit one cycle if they add up to more than 100. */
@@ -97,7 +106,8 @@ public final class Animation {
                 fall = Math.min(100 - rise - hold, Math.round(fall * k));
             }
             return new Spec(heartbeat ? 2 : 1, 0f, 0f, synced, Math.max(0.01f, length), rise, hold, fall,
-                    curve == null ? Curve.SMOOTH : curve, clamp(depth, 0, 100));
+                    curve == null ? Curve.SMOOTH : curve, clamp(depth, 0, 100),
+                    heartbeat ? HEARTBEAT_GAP : 0, heartbeat ? HEARTBEAT_SECOND : 0);
         }
 
         public boolean isFlicker() {
@@ -114,7 +124,7 @@ public final class Animation {
             if (isFlicker()) {
                 return "flicker (speed " + Math.round(speed) + ", strength " + Math.round(strength * 100) + "%)";
             }
-            String name = kind == 2 ? "heartbeat" : "wave " + rise + "/" + hold + "/" + fall + " "
+            String name = kind == 2 ? "heartbeat (second beat at " + beatAt + "%, " + beatStrength + "%)" : "wave " + rise + "/" + hold + "/" + fall + " "
                     + curve.name().toLowerCase(Locale.ROOT);
             String len = synced ? trim(length) + (length == 1f ? " beat" : " beats") + " (synced)"
                     : trim(length) + " s";
@@ -143,7 +153,7 @@ public final class Animation {
         int depth = e.depth;
         return switch (type) {
             case PULSE -> Spec.wave(false, synced, length, 8, 0, 55, Curve.PUNCHY, depth);
-            case HEARTBEAT -> Spec.wave(true, synced, length, 6, 0, 18, Curve.PUNCHY, depth);
+            case HEARTBEAT -> Spec.heartbeat(synced, length, depth, e.secondBeatAt, e.secondBeatStrength);
             case BREATHE -> Spec.wave(false, synced, length, 50, 0, 50, Curve.SMOOTH, depth);
             default -> switch (parse(Shape.class, e.waveShape, Shape.SINE)) {
                 case SINE -> Spec.wave(false, synced, length, 50, 0, 50, Curve.SMOOTH, depth);
@@ -202,7 +212,7 @@ public final class Animation {
         float f = s.fall() / 100f;
         float v = segment(phase, r, h, f, s.curve());
         if (s.kind() == 2) {
-            v = Math.max(v, HEARTBEAT_SECOND * segment(phase - HEARTBEAT_GAP, r, h, f, s.curve()));
+            v = Math.max(v, (s.beatStrength() / 100f) * segment(phase - s.beatAt() / 100f, r, h, f, s.curve()));
         }
         return v;
     }

@@ -29,6 +29,7 @@ import java.util.Map;
  *            1 linear, 2 punchy)   B = depth 0-100 (percent)
  *   texel 4: R,G,B = rise, hold, fall (percent of one cycle, together at most 100)
  *   texel 5: R,G = cycle length * 100 (beats when synced, else seconds; low, high byte)
+ *            B = heartbeat: second beat at (percent of the cycle), A = its strength (percent)
  *   texel (381, 127): R,G = song tempo in BPM (low, high byte)   B = 1 (the animation texels above are there)
  *   texel (382, 127): R,G,B = cueBeats, a 24-bit fraction of 8 beats (see below)
  *   texel (381, 63):  R,G,B = timeOffset, a 24-bit fraction of 3600 seconds (see below; 0 before 1.6.0)
@@ -143,7 +144,7 @@ public final class LightTable {
                 rgba(r.level(), speed, strength),
                 rgba(kind, mode, a == null ? 0 : a.depth()),
                 rgba(a == null ? 0 : a.rise(), a == null ? 0 : a.hold(), a == null ? 0 : a.fall()),
-                rgba(length & 255, (length >> 8) & 255, 0)};
+                rgba(length & 255, (length >> 8) & 255, a == null ? 0 : a.beatAt(), a == null ? 255 : a.beatStrength())};
     }
 
     /** The three shared texels: song tempo; cueBeats (0-8) and timeOffset (0-3600 s), see {@link BeatClock}. */
@@ -157,7 +158,11 @@ public final class LightTable {
     }
 
     private static int rgba(int r, int g, int b) {
-        return (r << 24) | (g << 16) | (b << 8) | 255;
+        return rgba(r, g, b, 255);
+    }
+
+    private static int rgba(int r, int g, int b, int a) {
+        return (r << 24) | (g << 16) | (b << 8) | (a & 255);
     }
 
     /** 0xRRGGBBAA -> the ABGR that NativeImage takes */

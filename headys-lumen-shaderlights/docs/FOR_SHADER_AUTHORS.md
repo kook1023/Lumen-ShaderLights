@@ -117,7 +117,7 @@ light. Bind it with `customTexture.lumen_light_table = headys_lumen:light_table`
 | 2 | intensity 1-15 | flicker speed 1-20 | flicker strength 0-100 % (0 for the other animations) |
 | 3 | kind: 0 flicker, 1 wave, 2 heartbeat | 1 = synced to the song tempo, + curve * 2 (0 smooth, 1 linear, 2 punchy) | depth 0-100 % |
 | 4 | rise % | hold % | fall % (of one cycle; together at most 100) |
-| 5 | cycle length * 100, low byte | high byte (beats when synced, else seconds) | - |
+| 5 | cycle length * 100, low byte | high byte (beats when synced, else seconds) | heartbeat: second beat at, % of the cycle (alpha: its strength %) |
 
 Three shared texels: `(381, 127)` holds the song tempo in BPM (R low, G high byte) and B = 1 when texels 3-5 exist
 (mod 1.6.0 and up); `(382, 127)` holds `cueBeats`, a 24-bit fraction of 8 beats (R low ... B high); `(381, 63)` holds
@@ -132,7 +132,7 @@ the brightness yourself:
 - **Waves** (kind 1 and 2): `phase = fract((frameTimeCounter * bpm / 60 - cueBeats) / length)` when synced, else
   `fract((frameTimeCounter + timeOffset) / length + seed)`. The wave rises over the first `rise` of the cycle, stays at 1 for
   `hold`, falls over `fall` and stays at 0 for the rest; `brightness = 1 - depth * (1 - wave)`. A heartbeat adds a
-  second beat at 75 % strength, 0.22 of a cycle later. Curves: smooth `0.5 - 0.5 cos(pi x)`, linear `x`, punchy `x * x`.
+  second beat, texel 5 B % of a cycle later, at texel 5 A % strength (default 22 % and 75 %). Curves: smooth `0.5 - 0.5 cos(pi x)`, linear `x`, punchy `x * x`.
 
 The mod animates held lights with exactly the same maths on the real time, so a held and a placed light on the song
 tempo pulse together. Without the marker the mod only uses ids from your own

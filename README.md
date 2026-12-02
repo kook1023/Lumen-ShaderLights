@@ -18,17 +18,24 @@ intensity and animation, held and placed. Download it from the [`shaderpack`](sh
   when its group does), *On* (your own animation) or *Off*. Each item has its own section; the **Search** box at the
   top of the tab finds items by id.
 - **Animations**, held and placed: **Flicker** (a random flame), **Pulse** (a quick flash that fades), **Heartbeat**
-  (two thumps, then a pause), **Breathe** (a slow ease in and out) and **Wave** (sine, triangle, saw up, saw down,
+  (two thumps, then a pause; where the second thump lands and how strong it is are sliders), **Breathe** (a slow ease in and out) and **Wave** (sine, triangle, saw up, saw down,
   square, or your own rise / hold / fall / curve). **Depth** sets how far a wave dims (0% = steady, 100% = fully dark).
   Items with Animation *On* get their own section in the **Animations** tab.
 - **Song tempo (BPM)**: a cycle can last ¼ to 8 beats of one shared song tempo, so every synced light, held or
   placed, pulses in step. Start the beat on cue with `/lumen beat` (or `/lumen beat 128` to set the tempo too), or
   with the **Restart beat** key (unbound by default: Options > Controls > Key Binds > Heady's Lumen). A cycle in
   **seconds** instead runs on its own, light by light.
-- **Which lights animate on Auto**: **Immersion mode** (default: a hand-picked set of lights that would really
-  flicker), the **group** switches (torches, lanterns, fire, nether, froglights and cave lights on; redstone and sea
-  lights off) or **all lights**. Items on *Auto* and lights not in your list flicker with a default speed and
-  strength.
+- **Which lights animate on Auto**: **Immersion mode** (default: a hand-picked set), the **group** switches
+  (torches, lanterns, fire, nether, froglights, cave and End lights on; redstone and sea lights off) or **all
+  lights**. On *Auto* (and when not in your list), flames **flicker** (default speed and strength), while
+  steady-looking lights get a **soft glow**: a slow, shallow sine wave (default depth 30%, 4 seconds). The soft glow
+  is for redstone lights, froglights, sea lanterns, glowstone, shroomlight, glow lichen, glow berries, enchanting
+  tables, ender chests, end rods, end portal frames and the dragon egg.
+- **Immersion mode** flickers torches, lanterns, all fire lights, lava, magma, crying obsidian and the portals, and
+  softly glows redstone lights, froglights, sea lanterns, glowstone, shroomlight, glow lichen, glow berries,
+  enchanting tables, ender chests and glow ink sacs.
+- **Lava cauldrons** follow your `minecraft:lava` entry (or `minecraft:lava_bucket`) in colour, intensity and
+  animation, unless you add `minecraft:lava_cauldron` itself.
 - **Vanilla items can be overridden**: add e.g. `minecraft:torch` with a pink colour and your settings win over the
   shader pack's own torch colour.
 - Intensity in your list is used exactly (it can also dim); auto-detected torches only ever get brighter.
@@ -128,6 +135,8 @@ reaches the pack) and **Placed blocks**. Saving applies immediately.
       "flickerPreset": "IMMERSION",
       "defaultFlickerSpeed": 6,
       "defaultFlickerStrength": 35,
+      "defaultGlowDepth": 30,
+      "defaultGlowSeconds": 4.0,
       "flickerTorches": true,
       "flickerLanterns": true,
       "flickerFire": true,
@@ -136,6 +145,7 @@ reaches the pack) and **Placed blocks**. Saving applies immediately.
       "flickerNether": true,
       "flickerFroglights": true,
       "flickerCave": true,
+      "flickerEnd": true,
       "matchRenderedItem": true,
       "items": [
         { "id": "minecraft:torch",       "level": 14, "color": "#FF8CD9", "pretendToBe": "" },
@@ -173,8 +183,10 @@ reaches the pack) and **Placed blocks**. Saving applies immediately.
   No extra cost: the pack animates them.
 - `bpm`: the song tempo, 40-240.
 - `flickerPreset`: which lights animate on `"auto"`: `IMMERSION` (default), `GROUPS` (the `flicker...` switches
-  decide) or `ALL` (every light, even items set to off). Items on auto and lights not in your list flicker with `defaultFlickerSpeed` /
-  `defaultFlickerStrength`. (These names still say "flicker" so older files keep working.)
+  decide) or `ALL` (every light, even items set to off). Items on auto and lights not in your list flicker with
+  `defaultFlickerSpeed` / `defaultFlickerStrength`, or, for steady-looking lights, get the soft glow:
+  `defaultGlowDepth` (0-100 %) and `defaultGlowSeconds` (0.2-10). (These names still say "flicker" so older files
+  keep working.)
 
 ## Heady's Lumen: ShaderPack_PhotonFork
 A fork of **Photon** by SixthSurge with **coloured lights switched on by default**, made to show everything the mod

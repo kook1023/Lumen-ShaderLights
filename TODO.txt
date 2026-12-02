@@ -20,11 +20,18 @@ Done (test build):
 - Keys (unbound by default): Restart beat, and one per config tab.
 - Held: smooth in the PhotonFork (colour x level), whole light levels elsewhere.
 - Placed: PhotonFork and KappaPT personal build, through 3 extra light-table texels per row.
+- Preset shapes tested in game and kept: pulse 8/0/55 punchy, heartbeat 6/0/18 punchy, breathe
+  50/0/50 smooth. Heartbeat's second beat has sliders (where: 8-50% of the cycle, default 22%;
+  strength: 20-100%, default 75%).
+- Tested for an hour (club build, "Sing" by Ed Sheeran at 120 BPM): no issues.
+- Groups and Immersion mode reworked: new End group (end rod, end portal, end gateway, ender chest,
+  end portal frame, dragon egg). On Auto, flames flicker and steady-looking lights get a "soft glow"
+  (sine, depth 30%, 4 s): redstone lights, froglights, sea lantern, glowstone, shroomlight, glow lichen,
+  glow berries, enchanting table, ender chest, glow ink sac, end rod, end portal frame, dragon egg.
+  Immersion mode now also has all redstone lights, sea lantern and glowstone.
+- Lava cauldron follows the lava entry (colour, intensity, animation) unless listed itself.
 Still open:
-- Rework the default selection of flicker groups and Immersion mode.
-- Fine-tune the preset shapes (pulse 8/0/55 punchy, heartbeat 6/0/18 + second beat at 22% / 75%,
-  breathe 50/0/50 smooth) after testing in game.
-- Maybe: heartbeat second beat as sliders; a per-light offset ("phase") for chases along a row.
+- Maybe: a per-light offset ("phase") for chases along a row.
 Notes:
 - KappaPT averages light over many frames: fast beats smear there.
 
@@ -65,6 +72,9 @@ Commands (1.7.0+)
 
 Side projects (no fixed update yet)
 -----------------------------------
+- Redo UI: a Minecraft-style screen (like a furnace or the inventory) just for lighting, with only the
+  item and its animation (the Light items + Animations settings for one item). "/lumen editheld" opens
+  it for the item in your hand and edits that item. The Cloth config screen stays for everything else.
 - Entity update: glowing mobs, starting with the glow squid (intensity 15, #59FFE6).
   Shader packs only take light from blocks, so this works in the forks only: they would add a light
   where the mob is, every frame. Rabbit hole; maybe its own update.

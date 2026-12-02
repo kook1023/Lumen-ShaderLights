@@ -43,6 +43,10 @@ import java.util.Map;
  * renderer (like F3+A), so blocks that are already placed update too.
  */
 public final class PlacedLights {
+    private static final ResourceLocation LAVA = ResourceLocation.tryParse("minecraft:lava");
+    private static final ResourceLocation LAVA_BUCKET = ResourceLocation.tryParse("minecraft:lava_bucket");
+    private static final ResourceLocation LAVA_CAULDRON = ResourceLocation.tryParse("minecraft:lava_cauldron");
+
     /** Vanilla standing torches and the wall block they place on a wall. */
     private static final Map<String, String> WALL_SIBLINGS = Map.of(
             "minecraft:torch", "minecraft:wall_torch",
@@ -181,8 +185,17 @@ public final class PlacedLights {
         }
         // A block with no item (lava, fire, portals) is matched by its own block id in your list, e.g. minecraft:lava
         boolean noItem = stack.isEmpty();
-        Match m = noItem ? LightMatcher.matchForBlock(blockId) : LightMatcher.matchFor(stack);
-        LumenConfig.Entry entry = noItem ? LightMatcher.entryForBlock(blockId) : LightMatcher.entryFor(stack);
+        ResourceLocation matchId = blockId;
+        if (LAVA_CAULDRON.equals(blockId) && LightMatcher.entryForBlock(blockId) == null) {
+            noItem = true; // matched like lava itself, by block id
+            // A lava cauldron is lava: it follows your entry for minecraft:lava (or minecraft:lava_bucket), unless
+            // you list minecraft:lava_cauldron itself
+            groupId = LAVA;
+            matchId = LightMatcher.entryForBlock(LAVA) != null ? LAVA
+                    : LightMatcher.entryForBlock(LAVA_BUCKET) != null ? LAVA_BUCKET : blockId;
+        }
+        Match m = noItem ? LightMatcher.matchForBlock(matchId) : LightMatcher.matchFor(stack);
+        LumenConfig.Entry entry = noItem ? LightMatcher.entryForBlock(matchId) : LightMatcher.entryFor(stack);
         // Animation needs a pack that reads the light table (the PhotonFork); it is sorted by the BLOCK's id, so lava,
         // fire and wall torches count too
         Animation.Spec anim = table && cfg.placedFlicker

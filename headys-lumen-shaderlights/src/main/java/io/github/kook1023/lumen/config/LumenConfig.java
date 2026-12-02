@@ -64,6 +64,9 @@ public final class LumenConfig {
         public String curve = "smooth";
         /** How far the wave dims, in percent of the intensity: 0 = steady, 100 = fully dark at the bottom. */
         public int depth = 60;
+        /** Heartbeat: where the second beat starts (8-50 % of the cycle) and how strong it is (20-100 %). */
+        public int secondBeatAt = Animation.HEARTBEAT_GAP;
+        public int secondBeatStrength = Animation.HEARTBEAT_SECOND;
 
         public AnimationMode animationMode() {
             return AnimationMode.parse(animation != null ? animation : flicker);
@@ -83,6 +86,8 @@ public final class LumenConfig {
             fall = o.fall;
             curve = o.curve;
             depth = o.depth;
+            secondBeatAt = o.secondBeatAt;
+            secondBeatStrength = o.secondBeatStrength;
         }
 
         public Entry() {
@@ -129,6 +134,10 @@ public final class LumenConfig {
     public boolean flickerNether = true;
     public boolean flickerFroglights = true;
     public boolean flickerCave = true;
+    public boolean flickerEnd = true;
+    /** The soft glow steady-looking lights get on Auto (sea lantern, glowstone, redstone lamps, ...): a sine wave. */
+    public int defaultGlowDepth = 30;
+    public float defaultGlowSeconds = 4f;
     /** How to treat packs that read the item id as a colour (Rethinking Voxels). */
     public IdColorMode rgbIdMode = IdColorMode.AUTO;
     /** Your own items. */
@@ -259,6 +268,8 @@ public final class LumenConfig {
         }
         bpm = Math.max(40, Math.min(240, bpm));
         defaultFlickerSpeed = Math.max(1, Math.min(20, defaultFlickerSpeed));
+        defaultGlowDepth = Math.max(0, Math.min(100, defaultGlowDepth));
+        defaultGlowSeconds = Math.round(Math.max(0.2f, Math.min(10f, defaultGlowSeconds)) * 10f) / 10f;
         defaultFlickerStrength = Math.max(5, Math.min(100, defaultFlickerStrength));
         List<Entry> clean = new ArrayList<>();
         if (items != null) {
@@ -286,6 +297,8 @@ public final class LumenConfig {
                 e.fall = Math.max(0, Math.min(100, e.fall));
                 e.curve = Animation.name(Animation.parse(Animation.Curve.class, e.curve, Animation.Curve.SMOOTH));
                 e.depth = Math.max(0, Math.min(100, e.depth));
+                e.secondBeatAt = Math.max(8, Math.min(50, e.secondBeatAt));
+                e.secondBeatStrength = Math.max(20, Math.min(100, e.secondBeatStrength));
                 clean.add(e);
             }
         }

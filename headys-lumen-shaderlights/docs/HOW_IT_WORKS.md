@@ -70,7 +70,10 @@ Animation is *On* always does, *Off* never does (unless the Animations tab says 
 light not in your list) follows the Animations tab: Immersion mode, its group switch, or all lights. Groups are found
 from the id (vanilla ids are listed; modded ids by name, e.g. anything ending in `torch`). *How* it animates: a row
 set to *On* uses `Animation.of(entry)`, its own settings from the Animations tab turned into an `Animation.Spec`;
-rows on *Auto* and lights not in your list flicker at the tab's default speed and strength. `LightMatcher` puts the result into the `Match` of
+rows on *Auto* and lights not in your list get `FlickerGroups.natural(...)`: flames flicker at the tab's default
+speed and strength, steady-looking lights (`FlickerGroups.glows`: redstone lights, froglights, sea lanterns,
+glowstone, ...) get the soft glow, a slow sine wave in seconds at the tab's default depth. A lava cauldron is
+matched as `minecraft:lava` (or `minecraft:lava_bucket`) unless you list it itself (`PlacedLights.addBlock`). `LightMatcher` puts the result into the `Match` of
 every item, vanilla ones too.
 
 Every frame `IrisBridge` multiplies the light level it writes by `Animation.factor(...)` (Iris re-reads the held values

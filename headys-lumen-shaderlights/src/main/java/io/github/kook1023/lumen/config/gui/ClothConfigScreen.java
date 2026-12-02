@@ -120,6 +120,8 @@ public final class ClothConfigScreen {
         AbstractConfigListEntry<Integer> fall;
         AbstractConfigListEntry<Animation.Curve> curve;
         AbstractConfigListEntry<Integer> depth;
+        AbstractConfigListEntry<Integer> beatAt;
+        AbstractConfigListEntry<Integer> beatStrength;
 
         AnimRow(LumenConfig.Entry data) {
             this.data = data;
@@ -138,6 +140,8 @@ public final class ClothConfigScreen {
             e.fall = fall.getValue();
             e.curve = Animation.name(curve.getValue());
             e.depth = depth.getValue();
+            e.secondBeatAt = beatAt.getValue();
+            e.secondBeatStrength = beatStrength.getValue();
         }
     }
 
@@ -305,6 +309,7 @@ public final class ClothConfigScreen {
         addGroup(eb, anim, preset, "nether", current.flickerNether, true, v -> LumenConfig.get().flickerNether = v);
         addGroup(eb, anim, preset, "froglights", current.flickerFroglights, true, v -> LumenConfig.get().flickerFroglights = v);
         addGroup(eb, anim, preset, "cave", current.flickerCave, true, v -> LumenConfig.get().flickerCave = v);
+        addGroup(eb, anim, preset, "end", current.flickerEnd, true, v -> LumenConfig.get().flickerEnd = v);
 
         anim.addEntry(eb.startIntSlider(Component.translatable(KEY + "anim.default_speed"), current.defaultFlickerSpeed, 1, 20)
                 .setDefaultValue(6)
@@ -318,6 +323,21 @@ public final class ClothConfigScreen {
                 .setTooltip(Component.translatable(KEY + "anim.default_strength.tooltip"))
                 .setTextGetter(v -> Component.translatable(KEY + "anim.percent.value", v))
                 .setSaveConsumer(v -> LumenConfig.get().defaultFlickerStrength = v)
+                .build());
+
+        anim.addEntry(eb.startIntSlider(Component.translatable(KEY + "anim.glow_depth"), current.defaultGlowDepth, 0, 100)
+                .setDefaultValue(30)
+                .setTooltip(Component.translatable(KEY + "anim.glow_depth.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.percent.value", v))
+                .setSaveConsumer(v -> LumenConfig.get().defaultGlowDepth = v)
+                .build());
+
+        anim.addEntry(eb.startIntSlider(Component.translatable(KEY + "anim.glow_seconds"),
+                        Math.round(Math.max(0.2f, Math.min(10f, current.defaultGlowSeconds)) * 10f), 2, 100)
+                .setDefaultValue(40)
+                .setTooltip(Component.translatable(KEY + "anim.glow_seconds.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.seconds.value", String.format(Locale.ROOT, "%.1f", v / 10f)))
+                .setSaveConsumer(v -> LumenConfig.get().defaultGlowSeconds = v / 10f)
                 .build());
 
         // One collapsible section per item of your list (as it was when this screen opened)
@@ -480,9 +500,27 @@ public final class ClothConfigScreen {
                 .setSaveConsumer(v -> { })
                 .build();
         row.depth = percent(eb, "anim.depth", d.depth, 60, wave);
+        me.shedaniel.clothconfig2.api.Requirement heart = () -> type.getValue() == Animation.Type.HEARTBEAT;
+        row.beatAt = eb.startIntSlider(Component.translatable(KEY + "anim.beat_at"),
+                        Math.max(8, Math.min(50, d.secondBeatAt)), 8, 50)
+                .setDefaultValue(Animation.HEARTBEAT_GAP)
+                .setTooltip(Component.translatable(KEY + "anim.beat_at.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.beat_at.value", v))
+                .setDisplayRequirement(heart)
+                .setSaveConsumer(v -> { })
+                .build();
+        row.beatStrength = eb.startIntSlider(Component.translatable(KEY + "anim.beat_strength"),
+                        Math.max(20, Math.min(100, d.secondBeatStrength)), 20, 100)
+                .setDefaultValue(Animation.HEARTBEAT_SECOND)
+                .setTooltip(Component.translatable(KEY + "anim.beat_strength.tooltip"))
+                .setTextGetter(v -> Component.translatable(KEY + "anim.percent.value", v))
+                .setDisplayRequirement(heart)
+                .setSaveConsumer(v -> { })
+                .build();
 
         List<AbstractConfigListEntry> inner = new ArrayList<>(List.of(row.type, row.speed, row.strength, row.tempo,
-                row.beats, row.tenths, row.shape, row.rise, row.hold, row.fall, row.curve, row.depth));
+                row.beats, row.tenths, row.shape, row.rise, row.hold, row.fall, row.curve, row.depth, row.beatAt,
+                row.beatStrength));
         Component title = Component.translatable(KEY + "anim.item.title", d.id,
                 Component.translatable(KEY + "anim.type." + row.type.getValue().name().toLowerCase(Locale.ROOT)));
         return section(eb, title, d.id, inner, Component.translatable(KEY + "anim.item.tooltip", d.id));
