@@ -63,6 +63,12 @@ Notes:
 - Placed lights: forks only; each light table row needs the color list, mode and speed.
 - Random: decide whether every placed copy gets its own random colors or all change together.
 
+"Enchanted Lighting" (after or with 1.8.0+)
+- A soft purple glow that slowly breathes (like Breathe) and slowly switches between purple shades
+  (needs the 1.8.0 color animation for the switching).
+- To decide: what it applies to. A preset you can pick for any light, and/or light for enchanted items
+  (the enchantment glint) in your hand (and enchanted items in item frames / on the ground?).
+
 
 Commands (1.7.0+)
 -----------------
