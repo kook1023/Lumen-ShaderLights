@@ -58,6 +58,7 @@ public final class PlacedLights {
     private static volatile int lastAdded;
     private static volatile int lastCoded;
     private static volatile int lastAnimated;
+    private static volatile int lastUnknown;
     private static volatile List<String> lastPoses = List.of();
     private static volatile String failure;
 
@@ -123,6 +124,7 @@ public final class PlacedLights {
         int added = 0;
         codedCount = 0;
         animCount = 0;
+        unknownCount = 0;
         poses = new ArrayList<>();
         if (cfg.enabled && cfg.placedLights) {
             List<Ref> refs = knownRefs(pack);
@@ -136,6 +138,7 @@ public final class PlacedLights {
         lastAdded = added;
         lastCoded = codedCount;
         lastAnimated = animCount;
+        lastUnknown = unknownCount;
         lastPoses = List.copyOf(poses);
         LumenShaderLights.LOGGER.info("Placed lights: {} block states given a light id", added);
         return out;
@@ -165,8 +168,19 @@ public final class PlacedLights {
     private static int animCount;
     private static List<String> poses = new ArrayList<>();
 
+    /** One block, then its on/off setting ("Gives light" in Light items). */
     private static int addBlock(Block block, Object2IntMap<BlockState> pack, Object2IntMap<BlockState> out,
                                 List<Ref> refs, LumenConfig cfg, boolean table) {
+        currentEntry = null;
+        int added = addStates(block, pack, out, refs, cfg, table);
+        return added + applySwitch(block, pack, out, currentEntry);
+    }
+
+    /** The list entry addStates found for the block it is handling (for applySwitch). */
+    private static LumenConfig.Entry currentEntry;
+
+    private static int addStates(Block block, Object2IntMap<BlockState> pack, Object2IntMap<BlockState> out,
+                                 List<Ref> refs, LumenConfig cfg, boolean table) {
         ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
         boolean vanilla = "minecraft".equals(blockId.getNamespace());
         Item item = block.asItem();
@@ -183,6 +197,17 @@ public final class PlacedLights {
                 potted = true;
             }
         }
+        // A wall-mounted block without an item of its own (mod:blue_wall_torch) follows its standing sibling
+        // (mod:blue_torch): same entry, same group
+        if (stack.isEmpty() && blockId.getPath().contains("wall_")) {
+            ResourceLocation standing = ResourceLocation.tryParse(
+                    blockId.getNamespace() + ":" + blockId.getPath().replace("wall_", ""));
+            if (standing != null && BuiltInRegistries.ITEM.containsKey(standing)) {
+                item = BuiltInRegistries.ITEM.get(standing);
+                stack = new ItemStack(item);
+                groupId = standing;
+            }
+        }
         // A block with no item (lava, fire, portals) is matched by its own block id in your list, e.g. minecraft:lava
         boolean noItem = stack.isEmpty();
         ResourceLocation matchId = blockId;
@@ -196,6 +221,7 @@ public final class PlacedLights {
         }
         Match m = noItem ? LightMatcher.matchForBlock(matchId) : LightMatcher.matchFor(stack);
         LumenConfig.Entry entry = noItem ? LightMatcher.entryForBlock(matchId) : LightMatcher.entryFor(stack);
+        currentEntry = entry;
         // Animation needs a pack that reads the light table (the PhotonFork); it is sorted by the BLOCK's id, so lava,
         // fire and wall torches count too
         Animation.Spec anim = table && cfg.placedFlicker
@@ -221,8 +247,99 @@ public final class PlacedLights {
                 }
             }
         }
-        // 2) any other light that should animate keeps the pack's own id, wrapped in a table row
+        // 2) a modded light the pack does not know at all would be dark in packs with colored lights (stock Photon
+        //    lights it through the vanilla light map). Through the light table it gets a warm white light at its own
+        //    brightness, like a torch, only in the states where it glows.
+        if (table && !vanilla && cfg.placedUnknownLights && m.level() <= 0 && unknownLight(block, pack)) {
+            Block torch = vanillaBlock(ResourceLocation.tryParse("minecraft:torch"));
+            int level = 0;
+            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+                level = Math.max(level, state.getLightEmission());
+            }
+            if (torch != null) {
+                Match generic = new Match(level, new Vector3f(UNKNOWN_LIGHT), null, false, anim);
+                unknownCount++;
+                return poseAs(block, null, torch, blockId, pack, out, generic, true, anim);
+            }
+        }
+        // 3) any other light that should animate keeps the pack's own id, wrapped in a table row
         return anim == null ? 0 : animateOwn(block, pack, out, anim);
+    }
+
+    /**
+     * "Gives light" in Light items, for blocks that switch on and off (lamps, furnaces, candles, campfires, redstone
+     * torches, modded lamps): When on (the default: switched off it stays dark), When off (only switched off), or
+     * Always. Runs after the block was handled: each state that should (not) give light borrows the id of its twin,
+     * the same state switched the other way.
+     */
+    private static int applySwitch(Block block, Object2IntMap<BlockState> pack, Object2IntMap<BlockState> out,
+                                   LumenConfig.Entry entry) {
+        LumenConfig.SwitchMode mode = entry == null ? LumenConfig.SwitchMode.WHEN_ON : entry.switchMode();
+        if (mode == LumenConfig.SwitchMode.WHEN_ON) {
+            return 0;
+        }
+        List<BlockState> states = block.getStateDefinition().getPossibleStates();
+        java.util.Map<BlockState, Integer> before = new java.util.HashMap<>();
+        for (BlockState st : states) {
+            before.put(st, out.containsKey(st) ? out.getInt(st) : pack.getOrDefault(st, -1));
+        }
+        int changed = 0;
+        for (BlockState st : states) {
+            BlockState twin = twinOf(st);
+            if (twin == null) {
+                continue; // this block does not switch
+            }
+            boolean on = st.getLightEmission() > 0;
+            boolean light = mode == LumenConfig.SwitchMode.ALWAYS || !on; // ALWAYS, or WHEN_OFF and switched off
+            if (light == on) {
+                continue; // already right
+            }
+            int id = before.getOrDefault(twin, -1);
+            if (id >= 0) {
+                out.put(st, id);
+            } else {
+                out.removeInt(st); // the pack does not know the twin either: leave it to the pack (dark)
+            }
+            changed++;
+        }
+        return changed;
+    }
+
+    /** The same state switched the other way (lit=false for a lit lamp), or null if the block does not switch. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static BlockState twinOf(BlockState state) {
+        boolean on = state.getLightEmission() > 0;
+        for (Property p : state.getProperties()) {
+            Object current = state.getValue(p);
+            for (Object v : p.getPossibleValues()) {
+                if (v.equals(current)) {
+                    continue;
+                }
+                BlockState t = state.setValue(p, (Comparable) v);
+                if ((t.getLightEmission() > 0) != on) {
+                    return t;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Warm white, close to the vanilla light map Photon uses for lights it has no color for. */
+    private static final Vector3f UNKNOWN_LIGHT = new Vector3f(1.0f, 0.86f, 0.68f);
+    private static int unknownCount;
+
+    /** True if the block glows in some state and the pack has an id for none of those states. */
+    private static boolean unknownLight(Block block, Object2IntMap<BlockState> pack) {
+        boolean glows = false;
+        for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+            if (state.getLightEmission() > 0) {
+                glows = true;
+                if (pack.getOrDefault(state, -1) >= 0) {
+                    return false;
+                }
+            }
+        }
+        return glows;
     }
 
     private static int poseAs(Block block, Item item, Block target, ResourceLocation blockId, Object2IntMap<BlockState> pack,
@@ -239,8 +356,9 @@ public final class PlacedLights {
         if (poses.size() < 8 && !isWall) {
             poses.add(blockId + " -> " + BuiltInRegistries.BLOCK.getKey(target));
         }
-        // A block that never glows by itself (wool in your list) is a light in every state; one that does (a modded
-        // torch with lit=false) only animates in the states where it glows
+        // A block that never glows by itself (wool in your list) is a light in every state; one that does (a lamp
+        // that can be switched off, a modded torch with lit=false) is only a light, and only animates, in the
+        // states where it glows: switched off it stays dark
         boolean glowsSomewhere = false;
         for (BlockState state : block.getStateDefinition().getPossibleStates()) {
             glowsSomewhere |= state.getLightEmission() > 0;
@@ -249,6 +367,15 @@ public final class PlacedLights {
         for (BlockState state : block.getStateDefinition().getPossibleStates()) {
             BlockState like = copyProperties(state, target.defaultBlockState());
             boolean glows = state.getLightEmission() > 0;
+            if (glowsSomewhere && !glows) {
+                // switched off: stay dark. Pose only as a dark state (an unlit redstone torch), without a table row
+                int dark = like.getLightEmission() == 0 ? pack.getOrDefault(like, -1) : -1;
+                if (dark >= 0) {
+                    out.put(state, dark);
+                    added++;
+                }
+                continue;
+            }
             if (glows && like.getLightEmission() == 0) {
                 continue; // your block glows here but that vanilla state is dark (e.g. an unlit redstone torch)
             }
@@ -258,7 +385,7 @@ public final class PlacedLights {
             if (id < 0) {
                 continue;
             }
-            Animation.Spec f = glows || !glowsSomewhere ? anim : null;
+            Animation.Spec f = anim;
             if (table && (m.color() != null || f != null)) {
                 // The pack reads the light table: exact colour, intensity and animation
                 int coded = LightTable.idFor(id, m.color(), m.level(), f);
@@ -384,7 +511,8 @@ public final class PlacedLights {
         }
         return lastAdded + " block states changed"
                 + (lastCoded > 0 ? " (" + lastCoded + " through the light table, " + lastAnimated + " of them animate, "
-                        + LightTable.size() + " table rows)" : "");
+                        + LightTable.size() + " table rows)" : "")
+                + (lastUnknown > 0 ? "; " + lastUnknown + " modded lights the pack did not know now give warm white light" : "");
     }
 
     /** For /lumen status: which vanilla light each of your placed blocks poses as (first few). */

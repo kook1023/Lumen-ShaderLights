@@ -41,6 +41,16 @@ public final class LumenConfig {
         /** Before 1.6.0: "follow" / "on" / "off" (or true/false). Read once into {@link #animation}, then dropped. */
         public String flicker = null;
 
+        /**
+         * For blocks that switch on and off (lamps, furnaces, candles, ...): "when_on" (default), "when_off" or
+         * "always". See {@link SwitchMode}.
+         */
+        public String lightsUp = "when_on";
+
+        public SwitchMode switchMode() {
+            return Animation.parse(SwitchMode.class, lightsUp, SwitchMode.WHEN_ON);
+        }
+
         // ---- Animations tab, per item
         /** "flicker", "pulse", "heartbeat", "breathe" or "wave" (see {@link Animation.Type}). */
         public String animationType = "flicker";
@@ -117,6 +127,12 @@ public final class LumenConfig {
     public boolean placedRecolorVanilla = true;
     /** Placed blocks: lights that animate also animate when placed (packs with the light table: the PhotonFork). */
     public boolean placedFlicker = true;
+    /**
+     * Placed blocks: modded lights the shader pack does not know get a warm white light at their own brightness (packs
+     * with the light table: the PhotonFork). Without it they are dark there, because colored lights replace the
+     * vanilla light map.
+     */
+    public boolean placedUnknownLights = true;
 
     // ---- Animations tab (the JSON names still say "flicker" so files from before 1.6.0 keep working)
     /** Song tempo for every light whose tempo is "song_bpm" (40-240). */
@@ -148,6 +164,12 @@ public final class LumenConfig {
      * AUTO detects that by looking at the ids the pack gives to well-known items (torch = orange, ...).
      */
     public enum IdColorMode { AUTO, ON, OFF }
+
+    /**
+     * When a placed block that switches on and off gives light: WHEN_ON (switched off it stays dark), WHEN_OFF (only
+     * while switched off) or ALWAYS (both). Blocks that do not switch always give light.
+     */
+    public enum SwitchMode { WHEN_ON, WHEN_OFF, ALWAYS }
 
     /** A row's Animation switch: AUTO = its group decides (Animations tab), ON = always, OFF = steady. */
     public enum AnimationMode {
@@ -297,6 +319,7 @@ public final class LumenConfig {
                 e.fall = Math.max(0, Math.min(100, e.fall));
                 e.curve = Animation.name(Animation.parse(Animation.Curve.class, e.curve, Animation.Curve.SMOOTH));
                 e.depth = Math.max(0, Math.min(100, e.depth));
+                e.lightsUp = Animation.name(e.switchMode());
                 e.secondBeatAt = Math.max(8, Math.min(50, e.secondBeatAt));
                 e.secondBeatStrength = Math.max(20, Math.min(100, e.secondBeatStrength));
                 clean.add(e);

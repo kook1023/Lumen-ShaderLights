@@ -169,5 +169,12 @@
   "headys_lumen.config.anim.glow_depth": "Soft glow depth (Auto and unlisted lights)",
   "headys_lumen.config.anim.glow_depth.tooltip": "Steady-looking lights (sea lanterns, glowstone, shroomlight, froglights, redstone lights, glow lichen, glow berries, enchanting tables, ender chests, end rods) do not flicker on Auto: they slowly glow up and down instead (a sine wave). This is how far they dim: 0% = steady.",
   "headys_lumen.config.anim.glow_seconds": "Soft glow cycle (Auto and unlisted lights)",
-  "headys_lumen.config.anim.glow_seconds.tooltip": "How long one slow glow up and down takes. Each light runs on its own, not on the song tempo."
+  "headys_lumen.config.anim.glow_seconds.tooltip": "How long one slow glow up and down takes. Each light runs on its own, not on the song tempo.",
+  "headys_lumen.config.placed_unknown": "Light up unknown modded lights",
+  "headys_lumen.config.placed_unknown.tooltip": "Modded lights that the shader pack does not know (and that are not in your list) get a warm white light at their own brightness, only while they are switched on. Without it they stay dark in Heady's Lumen: ShaderPack_PhotonFork, because its colored lights replace Minecraft's own light. Add an item to Light items to give it an exact colour.",
+  "headys_lumen.config.item.lights_up": "Gives light",
+  "headys_lumen.config.item.lights_up.when_on": "When on",
+  "headys_lumen.config.item.lights_up.when_off": "When off",
+  "headys_lumen.config.item.lights_up.always": "Always",
+  "headys_lumen.config.item.lights_up.tooltip": "For placed blocks that switch on and off: lamps, furnaces, candles, campfires, redstone torches, modded lamps. When on: only while switched on (switched off it stays dark). When off: only while switched off. Always: both. Blocks that do not switch always give light. Fully works in Heady's Lumen: ShaderPack_PhotonFork; in other packs Minecraft's own light still follows the real on/off state."
 }

@@ -34,6 +34,13 @@ intensity and animation, held and placed. Download it from the [`shaderpack`](sh
 - **Immersion mode** flickers torches, lanterns, all fire lights, lava, magma, crying obsidian and the portals, and
   softly glows redstone lights, froglights, sea lanterns, glowstone, shroomlight, glow lichen, glow berries,
   enchanting tables, ender chests and glow ink sacs.
+- **On/off lights** (lamps, furnaces, candles, campfires, a modded torch with an unlit state): each item in your
+  list has **Gives light**: *When on* (default: switched off it stays dark), *When off* or *Always*. Lights that are
+  not in your list give light when on.
+- **Unknown modded lights** in the PhotonFork: a modded light the pack does not know (and that is not in your list)
+  gets a warm white light at its own brightness, like stock Photon shows it. Add it to Light items for an exact
+  colour. Wall-mounted variants without an item of their own (`mod:blue_wall_torch`) follow their standing
+  sibling's entry (`mod:blue_torch`).
 - **Lava cauldrons** follow your `minecraft:lava` entry (or `minecraft:lava_bucket`) in colour, intensity and
   animation, unless you add `minecraft:lava_cauldron` itself.
 - **Vanilla items can be overridden**: add e.g. `minecraft:torch` with a pink colour and your settings win over the
@@ -162,6 +169,7 @@ reaches the pack) and **Placed blocks**. Saving applies immediately.
 - `color`: `#RRGGBB`, or `""` to let the pack decide. `useColor`: `false` lets the pack decide but keeps the colour
   stored (what the "Use custom colour" switch does), so switching it back on restores it.
 - `pretendToBe`: any item id, or `""` for automatic.
+- `lightsUp`: for placed blocks that switch on and off: `"when_on"` (default), `"when_off"` or `"always"`.
 - `animation`: `"auto"` (default: flickers with the default speed and strength when the Animations tab says so, by
   group), `"on"` (always, with its own animation below) or `"off"`. Files from before 1.6.0
   with `"flicker": "follow" / "on" / "off"` (or `true` / `false`) still load.
@@ -179,6 +187,7 @@ reaches the pack) and **Placed blocks**. Saving applies immediately.
 - `matchRenderedItem`: also change how your items are drawn (needed for Rethinking Voxels beta 9).
 - `placedLights`: give placed modded lights the id of the vanilla light they act as.
 - `placedRecolorVanilla`: also change placed vanilla blocks that your list recolours (e.g. a pink `minecraft:torch`).
+- `placedUnknownLights`: modded lights the pack does not know get a warm white light (light-table packs only).
 - `placedFlicker`: lights that animate also animate when placed, in packs that read the light table (the PhotonFork).
   No extra cost: the pack animates them.
 - `bpm`: the song tempo, 40-240.

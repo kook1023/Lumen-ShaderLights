@@ -45,6 +45,7 @@ public final class ClothConfigScreen {
         ColorPreviewEntry preview;
         AbstractConfigListEntry<String> pretend;
         AbstractConfigListEntry<LumenConfig.AnimationMode> animation;
+        AbstractConfigListEntry<LumenConfig.SwitchMode> lightsUp;
         /** Items already in your list: "Remove on save" (null for new rows, they have the X button). */
         AbstractConfigListEntry<Boolean> remove;
         int originalHue;
@@ -55,7 +56,7 @@ public final class ClothConfigScreen {
         }
 
         List<AbstractConfigListEntry<?>> widgets() {
-            return List.of(id, level, useColor, hue, saturation, preview, animation, pretend);
+            return List.of(id, level, useColor, hue, saturation, preview, animation, pretend, lightsUp);
         }
 
         /** The colour as stored (full brightness), from the current slider positions. */
@@ -91,6 +92,7 @@ public final class ClothConfigScreen {
             e.level = level.getValue();
             e.pretendToBe = pretend.getValue() == null ? "" : pretend.getValue().trim();
             e.animation = Animation.name(animation.getValue());
+            e.lightsUp = Animation.name(lightsUp.getValue());
             // The colour is kept even when "Use custom colour" is off, so switching it back on restores it
             boolean moved = hue.getValue() != originalHue || saturation.getValue() != originalSaturation;
             boolean had = Colors.parseHex(data.color) >= 0;
@@ -397,6 +399,12 @@ public final class ClothConfigScreen {
                 .setSaveConsumer(v -> LumenConfig.get().placedFlicker = v)
                 .build());
 
+        placed.addEntry(eb.startBooleanToggle(Component.translatable(KEY + "placed_unknown"), current.placedUnknownLights)
+                .setDefaultValue(true)
+                .setTooltip(Component.translatable(KEY + "placed_unknown.tooltip"))
+                .setSaveConsumer(v -> LumenConfig.get().placedUnknownLights = v)
+                .build());
+
         Screen screen = builder.build();
         // Pick the starting tab. (Cloth's setFallbackCategory does NOT work here: it compares tab names as plain text,
         // and our tab names are translated, so it never matches. The tab index is a public field, so set it directly.)
@@ -623,6 +631,13 @@ public final class ClothConfigScreen {
                 .setDefaultValue(LumenConfig.AnimationMode.AUTO)
                 .setEnumNameProvider(mode -> Component.translatable(KEY + "item.animation." + mode.name().toLowerCase(Locale.ROOT)))
                 .setTooltip(Component.translatable(KEY + "item.animation.tooltip"))
+                .build();
+
+        row.lightsUp = eb.startEnumSelector(Component.translatable(KEY + "item.lights_up"),
+                        LumenConfig.SwitchMode.class, d.switchMode())
+                .setDefaultValue(LumenConfig.SwitchMode.WHEN_ON)
+                .setEnumNameProvider(mode -> Component.translatable(KEY + "item.lights_up." + mode.name().toLowerCase(Locale.ROOT)))
+                .setTooltip(Component.translatable(KEY + "item.lights_up.tooltip"))
                 .build();
 
         row.pretend = eb.startStringDropdownMenu(Component.translatable(KEY + "item.pretend"), d.pretendToBe)

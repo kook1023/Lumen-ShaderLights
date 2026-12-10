@@ -73,7 +73,15 @@ set to *On* uses `Animation.of(entry)`, its own settings from the Animations tab
 rows on *Auto* and lights not in your list get `FlickerGroups.natural(...)`: flames flicker at the tab's default
 speed and strength, steady-looking lights (`FlickerGroups.glows`: redstone lights, froglights, sea lanterns,
 glowstone, ...) get the soft glow, a slow sine wave in seconds at the tab's default depth. A lava cauldron is
-matched as `minecraft:lava` (or `minecraft:lava_bucket`) unless you list it itself (`PlacedLights.addBlock`). `LightMatcher` puts the result into the `Match` of
+matched as `minecraft:lava` (or `minecraft:lava_bucket`) unless you list it itself (`PlacedLights.addBlock`). A wall
+block without its own item (`mod:blue_wall_torch`) is matched as its standing sibling (`mod:blue_torch`). A block that
+glows in some states (a lamp, a furnace) only becomes a light in those states; switched off it stays dark. An item's
+"Gives light" setting can change that (`applySwitch`, after the block is handled): each state that should (or
+should not) give light borrows the id of its twin, the same state with the on/off property flipped (`twinOf`: the
+first property whose other value changes whether the block glows, usually `lit`). In packs
+with the light table, a modded light the pack has no id for at all (and that matched nothing) poses as a torch with
+a warm white colour at its own brightness (`placedUnknownLights`): colored lights replace Minecraft's light map, so
+it would otherwise be dark. `LightMatcher` puts the result into the `Match` of
 every item, vanilla ones too.
 
 Every frame `IrisBridge` multiplies the light level it writes by `Animation.factor(...)` (Iris re-reads the held values

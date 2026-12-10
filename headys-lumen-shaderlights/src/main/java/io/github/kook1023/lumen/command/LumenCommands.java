@@ -238,6 +238,9 @@ public final class LumenCommands {
         if (!e.pretendToBe.isEmpty()) {
             sb.append(", as ").append(e.pretendToBe.replace("minecraft:", ""));
         }
+        if (e.switchMode() != LumenConfig.SwitchMode.WHEN_ON) {
+            sb.append(e.switchMode() == LumenConfig.SwitchMode.ALWAYS ? ", gives light on and off" : ", gives light only when off");
+        }
         if (e.level > 0) {
             String how = io.github.kook1023.lumen.config.Animation.of(e).describe();
             switch (e.animationMode()) {
